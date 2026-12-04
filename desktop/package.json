@@ -1,6 +1,6 @@
 {
   "name": "tablewalk-desktop",
-  "version": "1.0.0-rc.25",
+  "version": "1.0.0",
   "private": true,
   "description": "tablewalk in a window: the same server, the same client, a native shell.",
   "license": "MIT",
@@ -14,7 +14,7 @@
     "dist:dir": "npm run stage && electron-builder --dir"
   },
   "devDependencies": {
-    "electron": "^43.8.3",
+    "electron": "^43.9.0",
     "electron-builder": "^26.0.0"
   },
   "build": {

@@ -185,8 +185,8 @@ jobs:
           if [ "$status" -eq 0 ]; then
             echo "Pushed $image:$version"
             echo "A new package on ghcr.io starts private — make it public from the package page, or a pull fails with 'not found'."
-          elif grep -q "permission_denied: write_package" "$log_file"; then
-            echo "GHCR package ${image} has not granted Write Actions access to ${{ github.repository }}; image built cleanly and skipped push." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif grep -q "permission_denied: write_package" "$log_file" && [[ "$version" == *-* ]]; then
+            echo "GHCR package ${image} has not granted Write Actions access to ${{ github.repository }}; pre-release image built cleanly and skipped push." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           else
             exit "$status"

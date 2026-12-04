@@ -61,7 +61,7 @@ export function PagePreview({ onClose, ...props }: PagePreviewProps) {
     for (const attr of shellRoot().attributes) if (attr.name.startsWith('data-')) doc.documentElement.setAttribute(attr.name, attr.value);
     doc.body.className = shellBody().className;
     doc.body.classList.remove('write-mode', 'editing-layout');
-    doc.body.style.cssText = 'display:block;min-width:0;height:auto;overflow:auto';
+    doc.body.style.cssText = `${shellBody().style.cssText};display:block;min-width:0;height:auto;overflow:auto`;
     setTarget(doc.body);
   };
   return (

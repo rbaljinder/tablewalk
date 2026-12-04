@@ -98,7 +98,7 @@ export function serveMcp(
      answers it is waiting for, by id. Answered outside the dispatch chain,
      because the call waiting on the answer *is* the chain's current link. */
   let asked = 0;
-  const pending = new Map<string, (answer: Rpc) => void>();
+  const pending = new Map<string, { resolve: (answer: Rpc) => void; reject: (err: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   const ask = (method: string, params: Record<string, unknown>): Promise<Rpc> =>
     new Promise((resolve, reject) => {
       const id = `tablewalk-${++asked}`;
@@ -107,10 +107,7 @@ export function serveMcp(
         reject(new Error('The client did not answer.'));
       }, 120_000);
       timer.unref();
-      pending.set(id, (answer) => {
-        clearTimeout(timer);
-        resolve(answer);
-      });
+      pending.set(id, { resolve, reject, timer });
       write({ jsonrpc: '2.0', id, method, params });
     });
 
@@ -125,9 +122,10 @@ export function serveMcp(
     }
     /* A response to something we asked: no method, an id we are holding. */
     if (msg.method === undefined && typeof msg.id === 'string' && pending.has(msg.id)) {
-      const settle = pending.get(msg.id)!;
+      const entry = pending.get(msg.id)!;
       pending.delete(msg.id);
-      settle(msg);
+      clearTimeout(entry.timer);
+      entry.resolve(msg);
       return;
     }
     /* A cancel is read out of turn: the call it names is the chain's
@@ -142,6 +140,11 @@ export function serveMcp(
   /* Exit only after the work is done, database connections are closed, and
      stdout has drained — in that order. */
   rl.on('close', () => {
+    for (const [id, entry] of pending) {
+      pending.delete(id);
+      clearTimeout(entry.timer);
+      entry.reject(new Error('Client disconnected before answering.'));
+    }
     void inOrder
       .catch(() => {})
       .then(async () => {
@@ -366,6 +369,14 @@ export async function answerMcpHttp(
 
   if (Array.isArray(payload)) {
     if (!payload.length) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Empty JSON-RPC batch.' } };
+    const MAX_HTTP_BATCH = 64;
+    if (payload.length > MAX_HTTP_BATCH) {
+      return {
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32600, message: `JSON-RPC batch too large (${payload.length} requests; max ${MAX_HTTP_BATCH}).` },
+      };
+    }
     const replies: Array<Record<string, unknown>> = [];
     for (const item of payload) {
       const r = await one(item);

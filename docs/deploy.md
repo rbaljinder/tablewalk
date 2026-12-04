@@ -14,6 +14,7 @@ anything.
   - [Two things to get right](#two-things-to-get-right)
   - [When it does not start](#when-it-does-not-start)
   - [Reference](#reference)
+  - [Behind a proxy that signs people in](#behind-a-proxy-that-signs-people-in)
 - [Desktop app](#desktop-app)
   - [Tauri or Electron](#tauri-or-electron)
   - [Running it](#running-it)
@@ -26,16 +27,14 @@ anything.
 ### Quick start
 
 ```sh
-docker build -t tablewalk:local .
-
 docker run --rm \
   -p 127.0.0.1:4111:4111 \
   -v "$PWD/myconfig:/config:ro" \
   -v "$PWD/data:/data:ro" \
-  tablewalk:local
+  ghcr.io/rbaljinder/tablewalk:1.0.0
 ```
 
-Then open <http://localhost:4111>.
+Or build locally from a checkout with `docker build -t tablewalk:local .`. Then open <http://localhost:4111>.
 
 `myconfig/tablewalk.json` is yours to write; `examples/tablewalk.json` is a
 working one to copy (its `examples/postgres-seed.sql` is the schema it
@@ -50,11 +49,12 @@ contains tablewalk. Everything it browses is read at start from `/config`:
 | --- | --- | --- |
 | `/config/tablewalk.json` | connections and views | `loadConfig()` in `@mistriwork/engine` `server/connections.ts`, `parseViewsConfig` in `@mistriwork/engine` `shared/view.ts` |
 | `/config/tablewalk/layouts.json` | record layouts, keyed by connection then table | `@mistriwork/engine` `server/layouts.ts` |
+| `/config/tablewalk/pages.json` | saved record and list pages | `@mistriwork/engine` `server/layouts.ts` |
 | `/config/tablewalk/credentials.json` | passwords, if you insist on a file (see below) | `@mistriwork/engine` `server/auth/credentials.ts` |
 
-The last two come from `XDG_CONFIG_HOME`, which the image sets to `/config`;
+The last three come from `XDG_CONFIG_HOME`, which the image sets to `/config`;
 the first is passed to the server as `--config`. So one directory covers all
-three, and a mount of it is the entire configuration mechanism:
+four, and a mount of it is the entire configuration mechanism:
 
 ```sh
 -v "$PWD/myconfig:/config"
@@ -251,9 +251,10 @@ never read. This is the client address and the scheme only, and has nothing to d
 The server is deliberately loud about configuration, and exits rather than
 guessing. What you will see in `docker logs`:
 
-**Nothing mounted at all** — the usage text, the list of paths that were
-searched, and exit 1. The container will restart-loop if you gave it a restart
-policy. Mount a `/config`, or pass `--db` / `-e DATABASE_URL`.
+**Nothing mounted at all** — the server starts normally with no active
+connection (`tablewalk: no connection yet — open the page and it will ask for
+one.`) and serves the welcome screen so a user can add a session connection, or
+you can mount `/config` or pass `--db` / `-e DATABASE_URL`.
 
 **Malformed `tablewalk.json`** — one line, and exit 1:
 
@@ -326,8 +327,9 @@ constraints explicitly for exactly this reason.
 - Base `node:24.22.1-alpine3.24`, pinned. Node 24 is required, not preferred:
   the SQLite adapter is `node:sqlite`, which needs a flag before 23.4.
 - Multi-stage. The server is compiled with `tsc` and the client bundled
-  with Vite in the build stage, so no `tsx`, no Vite and no esbuild at
-  runtime — `npm prune --omit=dev` drops them before the final stage.
+  with Vite in the build stage, then `npm pack` + `npm ci --omit=dev` stages
+  only the published package and its runtime dependencies for the final stage
+  — no `tsx`, no Vite, and no esbuild at runtime.
 - ~239 MB, nearly all of it the Node runtime; the application layers total
   about 7 MB.
 - Runs as uid 1000 (`node`), never root.
@@ -419,10 +421,9 @@ it is a Node server that happens to have a window.
 
 Two smaller things that also fell out in Electron's favor here:
 
-- The client is plain ES modules with no bundler. Both would serve it fine, but
-  Electron ships one Chromium, so "works in my browser" and "works in the app"
+- Electron ships one Chromium, so "works in my browser" and "works in the app"
   are the same statement. Tauri uses the OS webview — WKWebView, WebView2,
-  WebKitGTK — and that is three engines to test a bundler-free client against.
+  WebKitGTK — and that is three engines to test the client against.
 - `pg` is pure JS with no native module, so neither approach needs
   `@electron/rebuild` to do anything. That removes what is usually Electron's
   worst maintenance burden.
@@ -485,15 +486,15 @@ npm run dist         # installers
 package with `npm pack` and installs the tarball and its production-only dependencies into `desktop/build/server/`.
 That staging exists because the repository's `node_modules` holds tsx, typescript and
 esbuild — a build toolchain that is larger than the app and has no business in
-it. The staged tree is about 6.7 MB.
+it.
 
-Verified here on macOS arm64: `dist:dir` produces a 292 MB `tablewalk.app` that
-launches, starts its server from `Contents/Resources/server/dist`, serves the
-client and shuts down cleanly.
+Verified on macOS arm64: `dist:dir` produces `tablewalk.app` that launches,
+starts its server from `Contents/Resources/server/node_modules/tablewalk/dist/server/index.js`,
+serves the client, and shuts down cleanly.
 
 **What the build needs that this machine may not have:**
 
-- **macOS signing and notarisation.** Unsigned builds run locally and are
+- **macOS signing and notarization.** Unsigned builds run locally and are
   refused on anyone else's Mac. You need an Apple Developer ID Application
   certificate in the login keychain, then:
 
@@ -518,10 +519,8 @@ client and shuts down cleanly.
 - **Cross-compiling is not worth it.** Build each platform on that platform,
   in CI, from the same tag.
 
-- **Auto-update is not wired up.** Adding it is `electron-updater` plus a
-  publish target in the `build` block, and it needs somewhere to publish to —
-  a GitHub release is the cheap option. Left out deliberately: an updater
-  pointing nowhere is worse than none.
+- **Auto-update is not wired up.** `desktop/package.json` already configures the
+  GitHub Releases publish target, and adding automatic updates later is a matter
+  of wiring `electron-updater`.
 
-- **There is no application icon**, so the build uses Electron's. Drop a
-  1024×1024 `icon.png` in `desktop/assets/` to fix that.
+- **Application icon** lives at `desktop/assets/icon.png` (1024×1024).

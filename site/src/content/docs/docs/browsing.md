@@ -87,13 +87,14 @@ Open the SQL panel (`⌘⇧↵` or the **SQL** button) for raw read-only SQL, wr
 
 **Preferences** (`⌘K` or the `···` menu) sets color mode (**Match the system**, **Light** or **Dark**), density, list page sizes, and **Visual theme** (each persisted per browser, with zero extra CSS fetched until a look is worn). You can also open any look directly from a link:
 
-- **Folio** (`?look=default` or `?look=folio`) — the default warm archival paper look: printed book-style horizontal tables, quiet near-black actions, deep forest-green foreign-key links, and warm charcoal dark mode.
+- **Signal Teal** (`?look=default`) — the default crisp instrument look: cool slate-white light mode and midnight dark mode, square `0px`/`2px` geometry, tracked uppercase section labels, a dot-matrix entity diagram canvas, and high-contrast teal foreign-key links.
+- **Folio** (`?look=folio`) — warm archival paper and warm charcoal dark mode, printed book-style horizontal tables, quiet near-black actions, and deep forest-green foreign-key links.
 - **Instrument** (`?look=instrument`, or `?look=instrument&palette=stone`, `graphite`, `fog`, `slate`, `ink`) — a hairline measuring grid in Inter and IBM Plex Mono, with five selectable palettes including Stone (warm alabaster & emerald teal) and Graphite (cool gray & cobalt).
 - **Braun** (`?look=braun`) — anodized aluminum housing, recessed dark digital LCD query and SQL readouts, tactile 3D push-buttons, and an International Orange `RUN` key.
 - **Broadsheet** (`?look=broadsheet`) — warm newsprint (or mahogany inkwell in dark mode), editorial serif masthead and headings, double masthead rules, dotted record leaders, and borderless horizontal tables.
 - **Obsidian** (`?look=obsidian`) — frameless matte shell with a floating rounded workspace island, elevated pill tabs, micro-bevel keycaps, and capsule foreign-key badges.
 - **Blueprint** (`?look=blueprint`) and **Console** (`?look=console`) — architectural whiteprint/cyanotype drawings and green-bar printout / phosphor CRT output.
-- **Gallery** (`?look=gallery`), **Lumen** (`?look=lumen`), and seven more shared Mistri themes (nine in total, with twelve selectable palettes each) — including **Gallery**'s warm linen paper, book-serif display type, lifted white tiles and pill controls, and **Lumen**'s cool-slate card restyle with WCAG 5:1 links.
+- **Gallery** (`?look=gallery`), **Lumen** (`?look=lumen`), **Parlor** (`?look=parlor`), **Signal** (`?look=signal`), and seven more shared Mistri themes (eleven in total, with fourteen selectable palettes each) — including **Gallery**'s warm linen paper and book-serif display type, **Lumen**'s cool-slate card restyle with WCAG 5:1 links, **Parlor**'s editorial warmth, and **Signal**'s Geist Mono telemetry aesthetic across all fourteen palettes.
 
 <div class="tw-look-grid">
   <figure>

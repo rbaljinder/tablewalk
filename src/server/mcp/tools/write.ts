@@ -20,6 +20,7 @@ import {
   explainWriteFailure,
   writeFailureOutcome,
   Refusal,
+  StatementStopped,
   TransactionOutcomeUnknown,
   tableNamed,
   type UpdateRequest,
@@ -325,6 +326,7 @@ export const definitions = [
       type: 'object',
       properties: {
         connection: { type: 'string' },
+        deleted: { type: 'boolean' },
         removed: {
           type: 'array',
           items: {
@@ -332,6 +334,12 @@ export const definitions = [
             properties: { table: { type: 'string' }, key: { type: 'object' }, affected: { type: 'number' } },
           },
         },
+        rows: {
+          type: 'array',
+          description: 'Preview only: impact of each row before confirmation.',
+          items: { type: 'object' },
+        },
+        note: { type: 'string' },
         errors: { type: 'array', items: { type: 'string' } },
         stats: STATS,
       },
@@ -385,6 +393,7 @@ export const definitions = [
           enum: ['applied', 'not_applied', 'unknown'],
           description: 'Whether the Undo landed. Unknown must not be retried automatically.',
         },
+        undone: { type: 'object', description: 'The write entry that was undone.' },
         writes: {
           type: 'array',
           description: 'This session\u2019s writes, newest first.',
@@ -654,6 +663,7 @@ export const handlers = {
         ...(undoId === undefined ? {} : { undoId }),
       };
     } catch (err) {
+      if (err instanceof StatementStopped) throw err;
       const outcome = err instanceof TransactionOutcomeUnknown ? 'unknown' : err instanceof Refusal ? 'rejected' : writeFailureOutcome(err);
       return {
         connection: id,
@@ -693,6 +703,7 @@ export const handlers = {
         ...(dryRun ? { note: 'Dry run rolled back; nothing was written.' } : {}),
       };
     } catch (err) {
+      if (err instanceof StatementStopped) throw err;
       /* A refusal about the request is a message; a refusal from the database
          is also a message — and both arrive having written nothing, which is
          the fact worth reporting either way. */
@@ -780,6 +791,7 @@ export const handlers = {
           errors: [`Row ${i + 1}${row?.table ? ` (${row.table})` : ''}: a delete needs a known table and a key.`],
         };
       }
+      wholeKeyOrThrow(schema, table, row.key);
       impact.push({ table: table.id, key: row.key, impact: await deleteImpact(adapter, schema, table.id, row.key) });
     }
     const referenced = impact.flatMap((row) => row.impact.map((i) => `${i.count} in ${i.table} (${i.onDelete})`));
@@ -802,6 +814,7 @@ export const handlers = {
       const { rowsDeleted: _deleted, ...result } = await deleteGraph(adapter, schema, rows);
       return { connection: id, deleted: true, ...result };
     } catch (err) {
+      if (err instanceof StatementStopped) throw err;
       return { connection: id, removed: [], deleted: false, errors: [(err as Error).message] };
     }
   },

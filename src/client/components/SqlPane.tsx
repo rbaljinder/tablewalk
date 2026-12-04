@@ -284,8 +284,9 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      // The completion list eats Escape first; this only fires when it is closed.
+      // The completion list or an open modal (e.g. WriteConfirm / prompt) owns Escape first.
       if (shellQuery('.ac:not([hidden])')) return;
+      if (shellQuery('[role="dialog"][aria-modal="true"], dialog[open]')) return;
       const tag = document.activeElement?.tagName;
       if (tag === 'TEXTAREA' || tag === 'INPUT') {
         (document.activeElement as HTMLElement).blur();
@@ -378,7 +379,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
         openFileTab('disk', relPath, data.content);
       }
     } catch (err) {
-      toast((err as Error).message, 'bad');
+      toast((err as Error).message, 'error');
     }
   };
 
@@ -402,7 +403,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
       setTabs((prev) => prev.map((t) => (t.id === current.id ? { ...t, text: content, savedText: content } : t)));
       toast(say('fileSaved', { path: current.filePath }), 'ok');
     } catch (err) {
-      toast((err as Error).message || say('fileSaveFailed', { path: current.filePath }), 'bad');
+      toast((err as Error).message || say('fileSaveFailed', { path: current.filePath }), 'error');
     }
   };
 
@@ -418,7 +419,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
       setDiskWorkspace(ws);
       toast(say('folderAttached', { name: ws.rootName ?? dir }), 'ok');
     } catch (err) {
-      toast((err as Error).message, 'bad');
+      toast((err as Error).message, 'error');
     }
   };
 
@@ -428,7 +429,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
       setDiskWorkspace(ws);
       toast(say('folderDetached'), 'ok');
     } catch (err) {
-      toast((err as Error).message, 'bad');
+      toast((err as Error).message, 'error');
     }
   };
 
@@ -452,7 +453,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
         toast(say('fileSaved', { path: res?.file?.path ?? rel }), 'ok');
         return;
       } catch (err) {
-        toast((err as Error).message, 'bad');
+        toast((err as Error).message, 'error');
         return;
       }
     }
@@ -468,7 +469,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
     const sqlFiles = [...fileList].filter((f) => f.name.toLowerCase().endsWith('.sql'));
     e.target.value = '';
     if (!sqlFiles.length) {
-      toast(say('noSqlFilesInFolder'), 'bad');
+      toast(say('noSqlFilesInFolder'), 'error');
       return;
     }
     const loaded = await Promise.all(
@@ -490,7 +491,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
       const tabId = `disk:${relPath}`;
       if (tabs.some((t) => t.id === tabId)) closeTab(tabId);
     } catch (err) {
-      toast((err as Error).message, 'bad');
+      toast((err as Error).message, 'error');
     }
   };
 
@@ -539,6 +540,19 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
     });
   };
 
+  const runSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      runSeqRef.current += 1;
+    };
+  }, []);
+  useEffect(() => {
+    runSeqRef.current += 1;
+  }, [connections.activeConnection]);
+
   /**
    * Run a statement and render whatever comes back. Errors land beside the
    * editor rather than as a toast that disappears, in the database's own
@@ -547,16 +561,19 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
   const execute = async (text: string, write = false) => {
     const statement = text.trim();
     if (!statement) return;
+    const seq = ++runSeqRef.current;
     setOutcome({ kind: 'running' });
     let data: SqlResult;
     try {
       data = await api('/api/sql', { text: statement, limit: 500, write });
     } catch (err) {
+      if (!mountedRef.current || seq !== runSeqRef.current) return;
       const msg = (err as Error).message;
       setHistoryEntries(recordHistory(scopeKey, { sql: statement, ms: 0, ok: false, error: msg, connectionName: activeConn?.name }));
       setOutcome({ kind: 'error', message: msg });
       return;
     }
+    if (!mountedRef.current || seq !== runSeqRef.current) return;
     if (data.errors?.length) {
       const msg = data.errors[0].message;
       setHistoryEntries(
@@ -600,10 +617,12 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
   const runScript = async () => {
     const raw = (input.current?.value ?? editorText).trim();
     if (!raw) return;
+    const seq = ++runSeqRef.current;
     const bound = substituteSqlParameters(raw, paramValues, dialect);
     setOutcome({ kind: 'running' });
     try {
       const data = (await api('/api/sql/script', { text: bound, limit: 500, write: false })) as ScriptResultPayload & { error?: string };
+      if (!mountedRef.current || seq !== runSeqRef.current) return;
       if (data.error || !Array.isArray(data.statements)) {
         setOutcome({ kind: 'error', message: data.error ?? say('compareEnvsFailed') });
         return;
@@ -620,6 +639,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
       );
       setOutcome({ kind: 'script', data });
     } catch (err) {
+      if (!mountedRef.current || seq !== runSeqRef.current) return;
       setOutcome({ kind: 'error', message: (err as Error).message });
     }
   };
@@ -627,6 +647,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
   const explainStatement = async () => {
     const statement = resolveExecutionSql(input.current?.value ?? editorText);
     if (!statement) return;
+    const seq = ++runSeqRef.current;
     setOutcome({ kind: 'running' });
     try {
       const reply = (await api('/api/agent/call', {
@@ -640,6 +661,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
         content?: Array<{ text?: string }>;
         structuredContent?: { plan?: string[]; stats?: { ms?: number } };
       };
+      if (!mountedRef.current || seq !== runSeqRef.current) return;
       if (reply.isError || !Array.isArray(reply.structuredContent?.plan)) {
         setOutcome({ kind: 'error', message: reply.content?.[0]?.text ?? say('explainFailed') });
         return;
@@ -650,6 +672,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
         ms: Number(reply.structuredContent.stats?.ms ?? 0),
       });
     } catch (err) {
+      if (!mountedRef.current || seq !== runSeqRef.current) return;
       setOutcome({ kind: 'error', message: (err as Error).message });
     }
   };
@@ -657,6 +680,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
   const verifyDdlStatement = async () => {
     const statement = substituteSqlParameters((input.current?.value ?? editorText).trim(), paramValues, dialect);
     if (!statement) return;
+    const seq = ++runSeqRef.current;
     setOutcome({ kind: 'running' });
     try {
       const reply = (await api('/api/agent/call', {
@@ -670,6 +694,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
         content?: Array<{ text?: string }>;
         structuredContent?: VerifyDdlPayload & { stats?: { ms?: number } };
       };
+      if (!mountedRef.current || seq !== runSeqRef.current) return;
       if (reply.isError || !reply.structuredContent || typeof reply.structuredContent.valid !== 'boolean') {
         setOutcome({ kind: 'error', message: reply.content?.[0]?.text ?? say('verifyDdlFailed') });
         return;
@@ -680,6 +705,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
         ms: Number(reply.structuredContent.stats?.ms ?? 0),
       });
     } catch (err) {
+      if (!mountedRef.current || seq !== runSeqRef.current) return;
       setOutcome({ kind: 'error', message: (err as Error).message });
     }
   };
@@ -703,6 +729,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
   const compareAcrossEnvs = async () => {
     const statement = resolveExecutionSql(input.current?.value ?? editorText);
     if (!statement) return;
+    const seq = ++runSeqRef.current;
     setOutcome({ kind: 'running' });
     setFanoutIdx(0);
     setFanoutDiffOpen(false);
@@ -715,12 +742,14 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
         content?: Array<{ text?: string }>;
         structuredContent?: { environments?: FanoutEnvEntry[] };
       };
+      if (!mountedRef.current || seq !== runSeqRef.current) return;
       if (reply.isError || !Array.isArray(reply.structuredContent?.environments)) {
         setOutcome({ kind: 'error', message: reply.content?.[0]?.text ?? say('compareEnvsFailed') });
         return;
       }
       setOutcome({ kind: 'fanout', entries: reply.structuredContent.environments });
     } catch (err) {
+      if (!mountedRef.current || seq !== runSeqRef.current) return;
       setOutcome({ kind: 'error', message: (err as Error).message });
     }
   };
@@ -1554,8 +1583,20 @@ function walkableTable(columns: string[]): TableMeta | null {
  */
 function RowsResult({ data, onClose }: { data: SqlResult; onClose: () => void }) {
   const target = walkableTable(data.columns);
-  /* The wire format is positional so duplicate names survive the trip; rebuilt as objects here. */
-  const rows = data.rows.map((row) => Object.fromEntries(data.columns.map((name, i) => [name, row[i]])));
+  /* The wire format is positional so duplicate names (e.g. `SELECT a.id, b.id`) survive the trip;
+     disambiguate duplicate column headers for the grid object shape so later columns never overwrite earlier ones. */
+  const displayColumns = useMemo(() => {
+    const seen = new Map<string, number>();
+    return data.columns.map((name) => {
+      const count = (seen.get(name) ?? 0) + 1;
+      seen.set(name, count);
+      return count === 1 ? name : `${name} (${count})`;
+    });
+  }, [data.columns]);
+  const rows = useMemo(
+    () => data.rows.map((row) => Object.fromEntries(displayColumns.map((name, i) => [name, row[i]]))),
+    [data.rows, displayColumns],
+  );
   const aggregates = useMemo(() => computeColumnAggregates(data.columns, data.rows).slice(0, 4), [data.columns, data.rows]);
   const open = (row: Record<string, unknown>) => {
     const key: Record<string, unknown> = {};
@@ -1570,7 +1611,7 @@ function RowsResult({ data, onClose }: { data: SqlResult; onClose: () => void })
       await navigator.clipboard.writeText(formatted);
       toast(say('copiedFormat', { format: label }), 'ok');
     } catch {
-      toast(say('copyFailed'), 'bad');
+      toast(say('copyFailed'), 'error');
     }
   };
 
@@ -1582,7 +1623,7 @@ function RowsResult({ data, onClose }: { data: SqlResult; onClose: () => void })
     a.href = url;
     a.download = `${target?.name ?? 'sql-result'}.csv`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -1638,7 +1679,7 @@ function RowsResult({ data, onClose }: { data: SqlResult; onClose: () => void })
             <div className="grid-host">
               <Grid
                 table={target ?? undefined}
-                data={{ columns: data.columns, rows }}
+                data={{ columns: displayColumns, rows }}
                 onRowClick={target ? open : undefined}
                 virtual={false}
                 interactive={false}

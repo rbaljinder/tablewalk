@@ -9,7 +9,16 @@
 import { readFile } from 'node:fs/promises';
 import { PassThrough } from 'node:stream';
 import { StringDecoder } from 'node:string_decoder';
-import { Registry, Refusal, looksLikeBreakdown, redact, type Adapter, type DatabaseSchema, type ViewDef } from '@mistriwork/engine/host';
+import {
+  Registry,
+  Refusal,
+  looksLikeBreakdown,
+  redact,
+  scrubSecrets,
+  type Adapter,
+  type DatabaseSchema,
+  type ViewDef,
+} from '@mistriwork/engine/host';
 import { lendWriteView, writeViewOf } from '@mistriwork/engine/adapters/storeHost.js';
 import { sqliteTargetFrom } from '@mistriwork/engine/server/configPaths.js';
 import { product } from '@mistriwork/engine/server/product.js';
@@ -534,7 +543,7 @@ async function executeCredentialCommand(
       (err, out, stderr) => {
         if (err) {
           const code = (err as { code?: unknown }).code;
-          const stderrSummary = typeof stderr === 'string' && stderr.trim() ? `: ${stderr.trim().slice(0, 160)}` : '';
+          const stderrSummary = typeof stderr === 'string' && stderr.trim() ? `: ${scrubSecrets(stderr.trim().slice(0, 160), '')}` : '';
           rejectPromise(
             new Error(`credentialCommand for "${connName}" failed${code !== undefined ? ` (exit ${String(code)})` : ''}${stderrSummary}`),
           );
@@ -868,7 +877,7 @@ interface ManagedSlot {
  */
 export class PolicyRegistry extends Registry {
   private readonly baseEnvironment?: NodeJS.ProcessEnv;
-  private readonly dynamicCredentials: Record<string, string> = {};
+  private readonly dynamicCredentials = new Map<string, Record<string, string>>();
   private readonly defaultBlocklist?: BlocklistRules;
   private readonly blocklists = new Map<string, BlocklistRules>();
   private readonly connectionLeases = new Map<string, LeaseSpec>();
@@ -888,6 +897,7 @@ export class PolicyRegistry extends Registry {
   private readonly defaultCredentialCommand?: string;
   private readonly connectionCredentialCommands = new Map<string, string>();
   private readonly credentialRefreshing = new Map<string, Promise<void>>();
+  private credentialEnvLock: Promise<void> = Promise.resolve();
   private readonly mcpMode: boolean;
 
   private readonly slots = new Map<string, ManagedSlot>();
@@ -896,6 +906,7 @@ export class PolicyRegistry extends Registry {
   private readonly idleTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly connMaxTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly expiredIds = new Set<string>();
+  private readonly pendingMaxEviction = new Set<string>();
   private readonly evicting = new Map<string, Promise<void>>();
   private readonly reopening = new Map<string, Promise<{ adapter: Adapter; schema: DatabaseSchema }>>();
   private readonly refreshingFromEvict = new Set<string>();
@@ -1089,6 +1100,30 @@ export class PolicyRegistry extends Registry {
     return this.connectionCredentialCommands.get(id) ?? this.defaultCredentialCommand;
   }
 
+  private async withConnectionEnvironment<T>(id: string, fn: () => Promise<T>): Promise<T> {
+    const own = this.dynamicCredentials.get(id);
+    if (!own) return fn();
+    const prev = this.credentialEnvLock;
+    let release!: () => void;
+    this.credentialEnvLock = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await prev.catch(() => {});
+    const target = this as unknown as { environment?: NodeJS.ProcessEnv };
+    const before = target.environment;
+    target.environment = Object.freeze({
+      ...process.env,
+      ...(this.baseEnvironment ?? {}),
+      ...own,
+    });
+    try {
+      return await fn();
+    } finally {
+      target.environment = before;
+      release();
+    }
+  }
+
   private async refreshCredentialsFor(id: string): Promise<void> {
     const cmd = this.credentialCommandFor(id);
     if (!cmd) return;
@@ -1101,12 +1136,7 @@ export class PolicyRegistry extends Registry {
     const connName = cfg?.name ?? id;
     const task = (async () => {
       const fresh = await executeCredentialCommand(cmd, id, connName, this.baseEnvironment);
-      Object.assign(this.dynamicCredentials, fresh);
-      (this as unknown as { environment?: NodeJS.ProcessEnv }).environment = Object.freeze({
-        ...process.env,
-        ...(this.baseEnvironment ?? {}),
-        ...this.dynamicCredentials,
-      });
+      this.dynamicCredentials.set(id, fresh);
     })().finally(() => {
       this.credentialRefreshing.delete(id);
     });
@@ -1215,12 +1245,25 @@ export class PolicyRegistry extends Registry {
       () => {
         this.connMaxTimers.delete(id);
         this.expiredIds.add(id);
-        void this.evictConnection(id);
+        if (this.isBusy(id)) {
+          this.pendingMaxEviction.add(id);
+        } else {
+          void this.evictConnection(id);
+        }
       },
       Math.max(25, Math.round(own.maxSeconds * 1000)),
     );
     timer.unref();
     this.connMaxTimers.set(id, timer);
+  }
+
+  private flushPendingEviction(id: string): void {
+    if (this.pendingMaxEviction.has(id) && !this.isBusy(id)) {
+      this.pendingMaxEviction.delete(id);
+      void this.evictConnection(id);
+      return;
+    }
+    this.scheduleIdle(id);
   }
 
   private trackFlight<Args extends unknown[], R>(id: string, fn: (...args: Args) => Promise<R>): (...args: Args) => Promise<R> {
@@ -1234,7 +1277,7 @@ export class PolicyRegistry extends Registry {
         const next = Math.max(0, (this.inFlight.get(id) ?? 1) - 1);
         if (next === 0) this.inFlight.delete(id);
         else this.inFlight.set(id, next);
-        this.scheduleIdle(id);
+        this.flushPendingEviction(id);
       }
     };
   }
@@ -1326,7 +1369,7 @@ export class PolicyRegistry extends Registry {
     const effectiveRules = mergeBlocklists(rules, focusRules);
     const shouldFenceCatalog = Boolean((effectiveRules && hasBlocklistRules(effectiveRules)) || focusSpec);
     const blocked = shouldFenceCatalog
-      ? applyBlocklist(rawAdapter, rawSchema, label, effectiveRules ?? { tables: [], fields: {} })
+      ? applyBlocklist(rawAdapter, rawSchema, label, effectiveRules ?? { tables: [], fields: {} }, { fenceSql: Boolean(focusSpec) })
       : { adapter: rawAdapter, schema: rawSchema };
     const redacted = redactSpec ? applyRedaction(blocked.adapter, blocked.schema, label, redactSpec) : blocked;
     const leased = this.wrapLeasedAdapter(id, redacted.adapter);
@@ -1376,7 +1419,7 @@ export class PolicyRegistry extends Registry {
       if (next === 0) this.leasePins.delete(id);
       else this.leasePins.set(id, next);
       releaseSuper();
-      this.scheduleIdle(id);
+      this.flushPendingEviction(id);
     };
   }
 
@@ -1410,7 +1453,7 @@ export class PolicyRegistry extends Registry {
       }
     }
 
-    const opened = await super.open(id);
+    const opened = await this.withConnectionEnvironment(id, () => super.open(id));
     return this.decorateOpened(id, opened.adapter, opened.schema);
   }
 
@@ -1419,8 +1462,13 @@ export class PolicyRegistry extends Registry {
     const pendingEvict = this.evicting.get(id);
     if (pendingEvict) await pendingEvict;
     this.slots.delete(id);
-    await this.refreshCredentialsFor(id);
-    return super.refresh(id);
+    this.refreshingFromEvict.add(id);
+    try {
+      await this.refreshCredentialsFor(id);
+      return await super.refresh(id);
+    } finally {
+      this.refreshingFromEvict.delete(id);
+    }
   }
 
   override async update(
@@ -1456,12 +1504,16 @@ export class PolicyRegistry extends Registry {
     this.connectionTimeouts.delete(id);
     this.connectionFocus.delete(id);
     this.connectionCredentialCommands.delete(id);
+    this.dynamicCredentials.delete(id);
+    this.pendingMaxEviction.delete(id);
     await super.remove(id);
   }
 
   override async closeAll(): Promise<void> {
     this.clearAllTimers();
     this.slots.clear();
+    this.pendingMaxEviction.clear();
+    this.dynamicCredentials.clear();
     await super.closeAll();
   }
 
@@ -1740,7 +1792,9 @@ export async function loadPipedVaultConfig(
       c.timeout_ms !== undefined ||
       c.focus !== undefined ||
       c.focusHops !== undefined ||
-      c.focus_hops !== undefined;
+      c.focus_hops !== undefined ||
+      c.sqlDir !== undefined ||
+      c.sql_dir !== undefined;
 
     parsedEntries.push({
       addArg: {
@@ -1773,6 +1827,8 @@ export async function loadPipedVaultConfig(
             ...(c.timeoutMs !== undefined ? { timeoutMs: c.timeoutMs } : c.timeout_ms !== undefined ? { timeoutMs: c.timeout_ms } : {}),
             ...(c.focus !== undefined ? { focus: c.focus } : {}),
             ...(c.focusHops !== undefined ? { focusHops: c.focusHops } : c.focus_hops !== undefined ? { focusHops: c.focus_hops } : {}),
+            ...(c.sqlDir !== undefined ? { sqlDir: c.sqlDir } : {}),
+            ...(c.sql_dir !== undefined ? { sql_dir: c.sql_dir } : {}),
           }
         : undefined,
       blocklist: connBlocklist,
@@ -1830,7 +1886,9 @@ export async function loadPipedVaultConfig(
     doc.timeout_ms !== undefined ||
     doc.focus !== undefined ||
     doc.focusHops !== undefined ||
-    doc.focus_hops !== undefined
+    doc.focus_hops !== undefined ||
+    doc.sqlDir !== undefined ||
+    doc.sql_dir !== undefined
   ) {
     setTopLevelConfigExtras(registry, {
       ...(doc.blocklist !== undefined ? { blocklist: doc.blocklist } : {}),
@@ -1843,6 +1901,8 @@ export async function loadPipedVaultConfig(
       ...(doc.timeoutMs !== undefined ? { timeoutMs: doc.timeoutMs } : doc.timeout_ms !== undefined ? { timeoutMs: doc.timeout_ms } : {}),
       ...(doc.focus !== undefined ? { focus: doc.focus } : {}),
       ...(doc.focusHops !== undefined ? { focusHops: doc.focusHops } : doc.focus_hops !== undefined ? { focusHops: doc.focus_hops } : {}),
+      ...(doc.sqlDir !== undefined ? { sqlDir: doc.sqlDir } : {}),
+      ...(doc.sql_dir !== undefined ? { sql_dir: doc.sql_dir } : {}),
     });
   }
 
@@ -1973,7 +2033,9 @@ export function applyExtendedDiskConfig(
     for (const raw of doc.connections) {
       if (!raw || typeof raw !== 'object') continue;
       const rec = raw as Record<string, unknown>;
-      const name = typeof rec.name === 'string' ? rec.name.trim() : '';
+      const rawName = typeof rec.name === 'string' ? rec.name.trim() : '';
+      const rawUrl = typeof rec.url === 'string' ? rec.url.trim() : '';
+      const name = rawName || (rawUrl ? redact(rawUrl) : '');
       if (!name) continue;
       const match =
         existingConfigs.find((c) => c.source === 'config' && c.name === name && !usedIds.has(c.id)) ??

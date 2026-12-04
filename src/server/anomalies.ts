@@ -268,7 +268,8 @@ export async function checkAnomalies(
 
     /* 3. Negative non-negative measures (`total < 0`, `quantity < 0`) and future-dated past-event audit timestamps. */
     const fkCols = new Set(referencesFrom(schema, table.id).flatMap((f) => f.from.columns));
-    const futureCutoff = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    /* 48 hours ahead as YYYY-MM-DD guarantees at least 24 hours of headroom even at 23:59 UTC while working for DATE columns. */
+    const futureCutoff = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString().slice(0, 10);
     for (const col of table.columns) {
       if (col.primaryKey || fkCols.has(col.name)) continue;
 

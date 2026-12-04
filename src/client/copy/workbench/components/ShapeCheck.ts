@@ -64,4 +64,6 @@ export const say = defineMessages({
   tabsAriaLabel: 'Diagnostic views',
   perfChartHeading: 'Findings distribution',
   anomaliesChartHeading: 'Outlier rows by finding',
+  sqliteRebuildNullability: '-- SQLite cannot ALTER COLUMN nullability in place; rebuild {table} so {column} is {nullability}.',
+  sqliteRebuildType: '-- SQLite cannot ALTER COLUMN type in place; rebuild {table} with {column} {type}.',
 });

@@ -86,7 +86,13 @@ class GraphError extends Error {
   }
 }
 
-const isRef = (v: unknown): v is RowRef => typeof v === 'object' && v !== null && typeof (v as RowRef).ref === 'string';
+const isRef = (v: unknown): v is RowRef => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+  const rec = v as Record<string, unknown>;
+  if (typeof rec.ref !== 'string') return false;
+  const keys = Object.keys(rec);
+  return keys.every((k) => k === 'ref' || (k === 'column' && typeof rec.column === 'string'));
+};
 
 /**
  * `fixture`'s shape, flattened into this one.
@@ -161,7 +167,7 @@ function resolveRef(ref: RowRef, made: Map<string, InsertResult>, where: string)
   if (!source) throw new GraphError(`${where} points at "${ref.ref}", which was not inserted.`);
 
   if (ref.column) {
-    if (!source.row || !(ref.column in source.row)) {
+    if (!source.row || !Object.hasOwn(source.row, ref.column)) {
       throw new GraphError(`${where}: the row labeled "${ref.ref}" has no column "${ref.column}" to point at.`);
     }
     return source.row[ref.column];

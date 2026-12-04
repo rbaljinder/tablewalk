@@ -23,7 +23,7 @@
  * file may hold fewer, never more, and a count that fell is lowered with
  * `node test/check-client-space.mjs --write`, so the list only shrinks.
  */
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { treeFiles } from '../scripts/workspace.mjs';
 
@@ -31,8 +31,7 @@ const ROOT = new URL('../', import.meta.url).pathname;
 const ALLOW = join(ROOT, 'test/client-space.allow.json');
 const SPACE_PROPERTY = /^(?:padding|margin|gap|row-gap|column-gap)(?:-(?:top|bottom|left|right|inline|block)(?:-(?:start|end))?)?$/;
 
-/* Every package's client sheets, and @mistriwork/ui's, which sit at its src/ top. */
-const files = [...treeFiles('src/client'), ...treeFiles('src', { recursive: false }).filter(({ pkg }) => pkg.dir === 'packages/ui')]
+const files = treeFiles('src/client')
   .filter(({ rel }) => rel.endsWith('.css'))
   .map(({ path }) => path);
 

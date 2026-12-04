@@ -194,6 +194,7 @@ export function getTopLevelConfigExtras(registry: Registry): TopLevelConfigExtra
 export function removeConnectionEnvMeta(registry: Registry, id: string): void {
   envMetaByRegistry.get(registry)?.delete(id);
   configExtrasByRegistry.get(registry)?.delete(id);
+  egressByRegistry.get(registry)?.delete(id);
 }
 
 /**
@@ -560,7 +561,53 @@ export const linkTo = (conn: string, segment: string) => `/${encodeURIComponent(
  * made, reported by `connections`, so one call answers "what has the agent
  * seen".
  */
-export const sessionEgress = new Map<string, number>();
+const egressByRegistry = new WeakMap<Registry, Map<string, number>>();
+const budgetLocksByRegistry = new WeakMap<Registry, Map<string, Promise<void>>>();
+
+function egressMapFor(registry: Registry): Map<string, number> {
+  let map = egressByRegistry.get(registry);
+  if (!map) {
+    map = new Map();
+    egressByRegistry.set(registry, map);
+  }
+  return map;
+}
+
+export function getSessionEgress(registry: Registry, id: string): number {
+  return egressByRegistry.get(registry)?.get(id) ?? 0;
+}
+
+export function addSessionEgress(registry: Registry, id: string, rows: number): void {
+  if (!Number.isFinite(rows) || rows <= 0) return;
+  const map = egressMapFor(registry);
+  map.set(id, (map.get(id) ?? 0) + rows);
+}
+
+/**
+ * Serialize row-reading calls on a connection that has a `maxRows` policy so
+ * concurrent requests cannot both observe the same remaining budget and overshoot it.
+ */
+export async function withRowBudgetLock<T>(registry: Registry, id: string, fn: () => Promise<T>): Promise<T> {
+  let locks = budgetLocksByRegistry.get(registry);
+  if (!locks) {
+    locks = new Map();
+    budgetLocksByRegistry.set(registry, locks);
+  }
+  const prev = locks.get(id) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.catch(() => {}).then(() => current);
+  locks.set(id, chained);
+  await prev.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (locks.get(id) === chained) locks.delete(id);
+  }
+}
 
 /**
  * Thrown inside `adapter.transaction(...)` when `dryRun: true` has measured
@@ -754,7 +801,7 @@ export function recordAgentActivity(
   if (sink) {
     const enriched = conn ? listEnrichedConnections(registry).find((c) => c.id === conn) : undefined;
     const policy = conn ? getConnectionRuntimePolicy(registry, conn) : undefined;
-    const egress = conn ? (sessionEgress.get(conn) ?? 0) : undefined;
+    const egress = conn ? getSessionEgress(registry, conn) : undefined;
     const rowsRemaining = policy?.maxRows !== undefined && egress !== undefined ? Math.max(0, policy.maxRows - egress) : undefined;
     const redacted = Boolean(policy?.redactsRows || structured?.redacted === true);
     const fanoutCount = structured?.fanout === true && typeof structured.count === 'number' ? structured.count : undefined;
@@ -795,7 +842,7 @@ export function agentActivity(
   return {
     seq: st.seq,
     calls,
-    egress: Object.fromEntries(sessionEgress),
+    egress: Object.fromEntries(egressByRegistry.get(registry) ?? []),
     ...(Object.keys(maxRows).length ? { maxRows } : {}),
   };
 }
@@ -863,7 +910,12 @@ export function errorCodeOf(error: unknown, cancelled: boolean): ErrorCode {
   if (cancelled) return 'cancelled';
   if (error instanceof ToolError) return error.code;
   if (error instanceof StatementStopped) return error.reason;
-  /* The engine declining a request as written (a key that is not the whole key, a malformed lock): the caller's to fix. */
-  if (error instanceof Refusal) return 'invalid_argument';
+  /* Policy refusals (blocklist, focus, redaction, expired lease) are forbidden; engine shape/key refusals remain invalid_argument. */
+  if (error instanceof Refusal) {
+    if (/(?:lease expired|blocked by|hidden by|hides tables or columns|raw SQL is disabled|focused on)/i.test(error.message)) {
+      return 'forbidden';
+    }
+    return 'invalid_argument';
+  }
   return 'internal';
 }

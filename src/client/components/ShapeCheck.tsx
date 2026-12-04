@@ -227,40 +227,57 @@ export function ShapeCheckDialog({ onClose, initialTab = 'lint' }: { onClose: ()
   const [selectedCompare, setSelectedCompare] = useState<string | null>(null);
   const compareTarget = siblingsFirst.find((c) => c.id === selectedCompare) ?? siblingsFirst[0];
 
+  const callShapeTool = async <T,>(name: string, args: Record<string, unknown>): Promise<{ structuredContent?: T }> => {
+    const res = (await api('/api/agent/call', { name, arguments: args })) as {
+      isError?: boolean;
+      content?: Array<{ text?: string }>;
+      structuredContent?: T;
+    };
+    if (res?.isError) {
+      throw new Error(
+        res.content
+          ?.map((c) => c.text)
+          .filter(Boolean)
+          .join(' ') || `${name} failed.`,
+      );
+    }
+    return res;
+  };
+
   /* `all: true` because this is the panel, not an agent's first orientation:
      the tool samples five findings per rule by default, right for an agent
      spending context, wrong for a person who opened a list to read it. */
   const lint = useQuery<{ structuredContent?: LintResult }>({
     queryKey: ['lint', activeId],
-    queryFn: () => api('/api/agent/call', { name: 'lint', arguments: { all: true } }),
+    queryFn: () => callShapeTool<LintResult>('lint', { all: true }),
     enabled: tab === 'lint',
     staleTime: 0,
   });
 
   const perf = useQuery<{ structuredContent?: PerfResult }>({
     queryKey: ['perf', activeId],
-    queryFn: () => api('/api/agent/call', { name: 'perf', arguments: { all: true } }),
+    queryFn: () => callShapeTool<PerfResult>('perf', { all: true }),
     enabled: tab === 'perf',
     staleTime: 0,
   });
 
   const anomalies = useQuery<{ structuredContent?: AnomalyResult }>({
     queryKey: ['anomalies', activeId],
-    queryFn: () => api('/api/agent/call', { name: 'anomalies', arguments: { all: true } }),
+    queryFn: () => callShapeTool<AnomalyResult>('anomalies', { all: true }),
     enabled: tab === 'anomalies',
     staleTime: 0,
   });
 
   const pathQuery = useQuery<{ structuredContent?: PathToolResult }>({
     queryKey: ['shape-path', activeId, fromTable, toTable],
-    queryFn: () => api('/api/agent/call', { name: 'path', arguments: { from: fromTable, to: toTable } }),
+    queryFn: () => callShapeTool<PathToolResult>('path', { from: fromTable, to: toTable }),
     enabled: tab === 'paths' && Boolean(fromTable && toTable && fromTable !== toTable),
     staleTime: 0,
   });
 
   const drift = useQuery<{ structuredContent?: DiffResult }>({
     queryKey: ['shape-diff', activeId, compareTarget?.id ?? ''],
-    queryFn: () => api('/api/agent/call', { name: 'diff', arguments: { to: compareTarget!.id } }),
+    queryFn: () => callShapeTool<DiffResult>('diff', { to: compareTarget!.id }),
     enabled: tab === 'drift' && Boolean(compareTarget),
     staleTime: 0,
   });
@@ -839,6 +856,12 @@ export function ShapeCheckDialog({ onClose, initialTab = 'lint' }: { onClose: ()
                 {diffTables.map((td) => {
                   const meta = findTable(td.table) as TableMeta | undefined;
                   const qualified = qualifiedTableName(meta, td.table);
+                  const targetDialect = (
+                    (compareTarget as { dialect?: string } | undefined)?.dialect ??
+                    (state as { schema?: { dialect?: string } }).schema?.dialect ??
+                    ''
+                  ).toLowerCase();
+                  const isSqlite = targetDialect === 'sqlite';
                   const ddlLines: string[] = [];
                   if (!td.onlyIn && meta) {
                     for (const colName of td.columnsOnlyLeft ?? []) {
@@ -851,11 +874,31 @@ export function ShapeCheckDialog({ onClose, initialTab = 'lint' }: { onClose: ()
                     }
                     for (const ch of td.changed ?? []) {
                       if (ch.what === 'nullable') {
-                        ddlLines.push(
-                          `ALTER TABLE ${qualified} ALTER COLUMN ${quoteIdent(ch.column)} ${ch.left === 'false' ? 'SET NOT NULL' : 'DROP NOT NULL'};`,
-                        );
+                        if (isSqlite) {
+                          ddlLines.push(
+                            say('sqliteRebuildNullability', {
+                              table: qualified,
+                              column: quoteIdent(ch.column),
+                              nullability: ch.left === 'false' ? 'NOT NULL' : 'NULL',
+                            }),
+                          );
+                        } else {
+                          ddlLines.push(
+                            `ALTER TABLE ${qualified} ALTER COLUMN ${quoteIdent(ch.column)} ${ch.left === 'false' ? 'SET NOT NULL' : 'DROP NOT NULL'};`,
+                          );
+                        }
                       } else if (ch.what === 'type') {
-                        ddlLines.push(`ALTER TABLE ${qualified} ALTER COLUMN ${quoteIdent(ch.column)} TYPE ${ch.left};`);
+                        if (isSqlite) {
+                          ddlLines.push(
+                            say('sqliteRebuildType', {
+                              table: qualified,
+                              column: quoteIdent(ch.column),
+                              type: ch.left,
+                            }),
+                          );
+                        } else {
+                          ddlLines.push(`ALTER TABLE ${qualified} ALTER COLUMN ${quoteIdent(ch.column)} TYPE ${ch.left};`);
+                        }
                       }
                     }
                   }

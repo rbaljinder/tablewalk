@@ -46,9 +46,13 @@ export const CLIENT = join(ROOT, 'dist/client');
    Script raw rose for 1.0.0-rc.25, on kit rc.91 (script raw 1_390_000 to 1_420_000): between rc.77 and rc.91 the kit
    and UI packages added Tabs, Resizable, Button, Gallery/Lumen looks, and tablewalk added Phase 2 table-grid ergonomics
    (Cell Inspector, quick cell filters, Column Chooser, Copy Rows As, sticky Grid Aggregates), measuring 1357.6 KB raw
-   and 369.5 KB brotli (style dropped to 532.8 KB raw / 69.2 KB brotli with Folio as the native look). */
+   and 369.5 KB brotli (style dropped to 532.8 KB raw / 69.2 KB brotli with Folio as the native look).
+   Script ceilings rose for 1.0.0, on kit 1.0.0 (script raw 1_420_000 to 1_475_000, brotli 380_000 to 405_000): between
+   rc.91 and 1.0.0 Mistri added the Parlor and Signal built-in looks, Fern and Sky palettes, @ui-sdk@0.1.0-beta.23, and
+   client/SDK hardening, measuring 1408.0 KB raw and 383.3 KB brotli (style dropped further to 526.0 KB raw / 68.7 KB
+   brotli). */
 export const BUDGET = {
-  workbench: { script: { raw: 1_420_000, br: 380_000 }, style: { raw: 558_000, br: 72_000 } },
+  workbench: { script: { raw: 1_475_000, br: 405_000 }, style: { raw: 558_000, br: 72_000 } },
 };
 
 /* The chrome's words in a language besides English (src/client/copy/<lang>.ts), one chunk each, which only a reader of

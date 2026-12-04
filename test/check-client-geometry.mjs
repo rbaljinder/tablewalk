@@ -30,7 +30,9 @@ const ALLOWLISTED_FILES = new Set();
 const RAW = /\.getBoundingClientRect\(|window\.inner(?:Width|Height)\b/;
 
 const failures = [];
-for (const { path, rel: file } of treeFiles('src/client', { recursive: false }).filter((f) => f.rel.endsWith('.js'))) {
+for (const { path, rel: file } of treeFiles('src/client', { recursive: true }).filter(
+  (f) => /\.(js|ts|tsx)$/.test(f.rel) && !/\.test\.(ts|tsx)$/.test(f.rel),
+)) {
   if (ALLOWLISTED_FILES.has(file)) continue;
   const lines = readFileSync(path, 'utf8').split('\n');
   lines.forEach((line, i) => {

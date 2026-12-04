@@ -221,6 +221,16 @@ export function AgentConsole({ onClose }: { onClose: () => void }) {
     saveJson('mistri.followAgent.v1', next);
   };
 
+  const callSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      callSeqRef.current += 1;
+    };
+  }, []);
+
   if (!tools.data)
     return (
       <div className="conn-inner" ref={panel}>
@@ -264,11 +274,14 @@ export function AgentConsole({ onClose }: { onClose: () => void }) {
   const targetId = !isAllEnvs && pinnedTarget && enrichedConnections.some((c) => c.id === pinnedTarget) ? pinnedTarget : activeId;
 
   const pick = (name: string) => {
+    callSeqRef.current += 1;
     setSelected(name);
     setAnswer({ kind: 'idle' });
   };
   const call = async (args: Record<string, unknown>) => {
-    setAnswer({ kind: 'running', tool: tool.name });
+    const seq = ++callSeqRef.current;
+    const toolName = tool.name;
+    setAnswer({ kind: 'running', tool: toolName });
     const effectiveArgs = isAllEnvs
       ? args.envs === undefined
         ? { ...args, envs: 'all' }
@@ -277,22 +290,25 @@ export function AgentConsole({ onClose }: { onClose: () => void }) {
           targetId !== activeId &&
           args.connection === undefined &&
           args.env === undefined &&
-          tool.name !== 'connections' &&
-          (tool.name !== 'diff' || (args.from === undefined && args.fromEnv === undefined))
-        ? tool.name === 'diff'
+          toolName !== 'connections' &&
+          (toolName !== 'diff' || (args.from === undefined && args.fromEnv === undefined))
+        ? toolName === 'diff'
           ? { ...args, from: targetId }
           : { ...args, connection: targetId }
         : args;
     let got: Answer;
     try {
-      got = await api('/api/agent/call', { name: tool.name, arguments: effectiveArgs });
+      got = await api('/api/agent/call', { name: toolName, arguments: effectiveArgs });
     } catch (err) {
+      if (!mountedRef.current || seq !== callSeqRef.current) return;
       setAnswer({ kind: 'error', message: (err as Error).message });
       return;
     }
     if (got.structuredContent?.undoId !== undefined) void shell().undo?.refresh?.();
+    if (!mountedRef.current) return;
     void activity.refetch();
-    setTranscript((was) => [{ tool: tool.name, args: effectiveArgs, answer: got }, ...was]);
+    setTranscript((was) => [{ tool: toolName, args: effectiveArgs, answer: got }, ...was]);
+    if (seq !== callSeqRef.current) return;
     setAnswer({ kind: 'answer', answer: got });
   };
   const mcpUrl = typeof activity.data?.mcpEndpoint === 'string' ? activity.data.mcpEndpoint : null;

@@ -9,7 +9,7 @@
  */
 import { parseArgs } from '@mistriwork/engine/server/cli/args.js';
 import { readStartupConfig } from '@mistriwork/engine/server/cli/config.js';
-import { Registry, redact } from '@mistriwork/engine/server/connections.js';
+import { Registry, redact } from '@mistriwork/engine/host';
 import { targetConnection } from '@mistriwork/engine/server/migrate/target.js';
 import { browserSections } from './browserCommands.js';
 
@@ -25,6 +25,7 @@ const MIGRATE_FLAGS: Record<string, boolean> = {
   '--tool': true,
   '--schema-file': true,
   '--dev-url': true,
+  '--number': true,
   '--dry-run': false,
   '--repeatable': false,
   '--json': false,
@@ -50,13 +51,24 @@ export async function migrateWriteRefusal(argv: readonly string[]): Promise<stri
     }
     rest.push(arg);
   }
-  const registry = new Registry();
+  let registry = new Registry();
   const log = console.log;
   console.log = () => {};
   try {
     const opts = parseArgs(rest);
-    if (opts.unknown) return null;
-    await readStartupConfig(opts, registry, await browserSections());
+    if (opts.unknown) {
+      return `Unknown option "${opts.unknown}" for migrate ${argv[0]}.`;
+    }
+    const config = await readStartupConfig(opts, registry, await browserSections());
+    if (config.loadedConfigText) {
+      const { loadConfigEnvMeta } = await import('../mcp/toolkit.js');
+      loadConfigEnvMeta(registry, config.loadedConfigText);
+      if (/"environments"\s*:/.test(config.loadedConfigText)) {
+        const { applyExtendedDiskConfig } = await import('./vaultConfig.js');
+        const upgraded = applyExtendedDiskConfig(registry, config.loadedConfigText, config.configPath ?? 'tablewalk.json', false, {});
+        registry = upgraded.registry;
+      }
+    }
     const argument = opts.target
       ? registry.add({ name: redact(opts.target), url: opts.target, schemas: opts.schemas, source: 'argument' }).id
       : undefined;

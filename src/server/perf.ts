@@ -22,6 +22,7 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   findTable,
   referencesFrom,
+  UNTRUSTED_NETWORK,
   resolveConnection,
   scrubSecrets,
   type DatabaseSchema,
@@ -513,6 +514,7 @@ export async function checkPerf(
       readersOnly: true,
       minIdle: 0,
       capMs: 5_000,
+      ...(options.trusted === false ? { network: UNTRUSTED_NETWORK } : {}),
     });
     try {
       const { tableRows, indexRows, activityRows } = await manager.withReadClient(async (client) => {

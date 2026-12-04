@@ -63,7 +63,10 @@ export async function serveBrowser(opts: Options, registry: Registry, config: St
     server = createBrowserApp(serving);
   } catch (error) {
     console.error(`Server startup error: ${error instanceof Error ? startupReport(error) : 'The server could not start.'}`);
-    await registry.closeAll();
+    await registry.closeAll().catch(() => {});
+    await registry.closeServices().catch(() => {});
+    await serving.diagnostics?.flush().catch(() => {});
+    await telemetry.shutdown().catch(() => {});
     process.exitCode = 1;
     return;
   }
@@ -102,6 +105,7 @@ export async function serveBrowser(opts: Options, registry: Registry, config: St
       clearTimeout(grace);
       await attempt(() => retireDevClient(server));
       await attempt(() => registry.closeAll());
+      await attempt(() => registry.closeServices());
       // The request log's last summary, written before the process goes.
       await attempt(() => serving.diagnostics?.flush());
       await attempt(() => telemetry.shutdown());
@@ -151,8 +155,9 @@ export async function serveBrowser(opts: Options, registry: Registry, config: St
       serving.bound.port = address.port;
     }
     const shown = opts.host === '127.0.0.1' ? 'localhost' : opts.host;
+    const urlHost = shown.includes(':') && !shown.startsWith('[') ? `[${shown}]` : shown;
     listening = true;
-    console.log(`Listening on http://${shown}:${opts.port}${base}`);
+    console.log(`Listening on http://${urlHost}:${opts.port}${base}`);
     if (nothingToOpen) {
       /* Said here rather than left for the browser to explain: somebody who meant to pass a database and mistyped
          the flag is looking at this terminal, not at the page. */
@@ -180,7 +185,7 @@ export async function serveBrowser(opts: Options, registry: Registry, config: St
        and sets it empty, so a second copy does not open beside it. '1'/'true' forces it; unset leaves the flags. */
     const envOpen = process.env.TABLEWALK_OPEN;
     const wantOpen = envOpen === undefined ? opts.open : !(envOpen === '' || envOpen === '0' || envOpen.toLowerCase() === 'false');
-    if (wantOpen) void openBrowser(`http://${shown}:${opts.port}${base || ''}${base ? '/' : ''}`);
+    if (wantOpen) void openBrowser(`http://${urlHost}:${opts.port}${base || ''}${base ? '/' : ''}`);
   });
   server.listen(opts.port, opts.host);
 }

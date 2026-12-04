@@ -960,11 +960,12 @@ function SectionRow({
       />
       <details className="pb-advanced">
         <summary>{say('spacing')}</summary>
-        {([say('left'), say('right')] as const).map((side) => {
-          const key = side === 'Left' ? 'offsetLeft' : 'offsetRight';
-          const glyph = side === 'Left' ? '⇥' : '⇤';
+        {(['offsetLeft', 'offsetRight'] as const).map((key) => {
+          const isLeft = key === 'offsetLeft';
+          const side = say(isLeft ? 'left' : 'right');
+          const glyph = isLeft ? '⇥' : '⇤';
           return (
-            <div key={side} className="pb-width pb-offset">
+            <div key={key} className="pb-width pb-offset">
               <Dropdown
                 ariaLabel={say('offset', { side })}
                 value={section[key] ?? ''}

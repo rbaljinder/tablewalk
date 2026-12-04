@@ -5,7 +5,7 @@
  * Whatever is the App framework's — a command of its own, a flag that names an App or serves its API, a config file
  * that lists Apps — is refused before anything is read, with the `npx @mistriwork/mistri` command that runs it. There is no
  * handing over: the App framework is a binary of its own, which this package neither imports nor installs, and a
- * start that quietly ran the other product would be a second way to start it (no compatibility is kept before 1.0).
+ * start that quietly ran the other product would be a second way to start it.
  *
  * Each mode is imported where the main reaches it. A static import of every mode once made `--help` load the whole
  * server, and `--mcp`, which an agent's client spawns every session, the HTTP server it never uses.
@@ -41,9 +41,6 @@ function appFlagIn(opts: import('@mistriwork/engine/server/cli/args.js').Options
     [opts.policy !== undefined, '--policy'],
     [opts.mounts !== undefined, '--mount'],
     [opts.appMcp, '--app-mcp'],
-    [opts.apiReads, '--api-reads'],
-    [opts.apiIntegers !== undefined, '--api-integers'],
-    [opts.apiRequestsPerMinute !== undefined, '--api-requests-per-minute'],
     [opts.writeAuthority, '--write-authority'],
     [opts.bump, '--bump'],
     [opts.reindex !== undefined, '--reindex'],
@@ -85,7 +82,14 @@ interface BrowserExtraArgs {
 function extractBrowserExtraArgs(argv: readonly string[]): BrowserExtraArgs {
   const rest: string[] = [];
   const out: BrowserExtraArgs = { rest };
-  const takeValue = (flag: string, next: string | undefined, idx: number): [string, number] | null => {
+  const takeValue = (flag: string, inline: string | undefined, next: string | undefined, idx: number): [string, number] | null => {
+    if (inline !== undefined) {
+      if (!inline) {
+        out.error ??= `${flag} requires a value.`;
+        return null;
+      }
+      return [inline, idx];
+    }
     if (next === undefined || (next.startsWith('-') && next !== '-')) {
       out.error ??= `${flag} requires a value.`;
       return null;
@@ -98,6 +102,9 @@ function extractBrowserExtraArgs(argv: readonly string[]): BrowserExtraArgs {
       rest.push(...argv.slice(i));
       break;
     }
+    const eq = arg.startsWith('--') ? arg.indexOf('=') : -1;
+    const flag = eq >= 0 ? arg.slice(0, eq) : arg;
+    const inline = eq >= 0 ? arg.slice(eq + 1) : undefined;
     if (arg === '--lazy') {
       out.lazy = true;
     } else if (arg === '--redact') {
@@ -106,67 +113,71 @@ function extractBrowserExtraArgs(argv: readonly string[]): BrowserExtraArgs {
       out.allEnvs = true;
     } else if (arg === '--check') {
       out.check = true;
-    } else if (arg === '--verify-ddl') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--verify-ddl') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.verifyDdl, i] = got;
-    } else if (arg === '--connection') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--connection') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.connection, i] = got;
-    } else if (arg === '--env') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--env') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.env, i] = got;
-    } else if (arg === '--lease') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--lease') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.lease, i] = got;
-    } else if (arg === '--max-rows') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--max-rows') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.maxRows, i] = got;
-    } else if (arg === '--timeout-ms') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--timeout-ms') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.timeoutMs, i] = got;
-    } else if (arg === '--focus') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--focus') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.focus, i] = got;
-    } else if (arg === '--focus-hops') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--focus-hops') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.focusHops, i] = got;
-    } else if (arg === '--sql-dir') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--sql-dir') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.sqlDir, i] = got;
-    } else if (arg === '--sql-file') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--sql-file') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.sqlFile, i] = got;
-    } else if (arg === '--param') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--param') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) {
         (out.params ??= []).push(got[0]);
         i = got[1];
       }
-    } else if (arg === '--out') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--out') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.out, i] = got;
-    } else if (arg === '--format') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--format') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.format, i] = got;
-    } else if (arg === '--audit-log') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--audit-log') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.auditLog, i] = got;
-    } else if (arg === '--query') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--query') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.query, i] = got;
-    } else if (arg === '--call') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--call') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.call, i] = got;
-    } else if (arg === '--args') {
-      const got = takeValue(arg, argv[i + 1], i);
+    } else if (flag === '--args') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.args, i] = got;
-    } else if (arg === '--batch') {
-      const next = argv[i + 1];
-      if (next === undefined || (next.startsWith('-') && next !== '-')) {
-        out.batch = '-';
+    } else if (flag === '--batch') {
+      if (inline !== undefined) {
+        out.batch = inline || '-';
       } else {
-        out.batch = next;
-        i += 1;
+        const next = argv[i + 1];
+        if (next === undefined || (next.startsWith('-') && next !== '-')) {
+          out.batch = '-';
+        } else {
+          out.batch = next;
+          i += 1;
+        }
       }
     } else {
       rest.push(arg);
@@ -318,7 +329,8 @@ export const main: Main = async () => {
   if (maybePiped) {
     const { loadPipedVaultConfig } = await import('./vaultConfig.js');
     try {
-      const splitStdin = opts.mcp || extra.batch === '-' || extra.batch === '/dev/stdin';
+      const splitStdin =
+        opts.mcp || extra.batch === '-' || extra.batch === '/dev/stdin' || extra.verifyDdl === '-' || extra.verifyDdl === '/dev/stdin';
       const loaded = await loadPipedVaultConfig(opts.config, opts.mcp, cliOverrides, splitStdin);
       if (loaded.namesApps) return refuseApp('a config file that lists Apps', rawArgv);
       registry = loaded.registry;
@@ -377,7 +389,7 @@ export const main: Main = async () => {
       ) ||
       Boolean(
         config.loadedConfigText &&
-        /"(?:blocklist|blockedTables|blockedFields|blockedColumns|lease|environments|redact|redactColumns|redact_columns|maxRows|max_rows|timeoutMs|timeout_ms|focus|focusHops|focus_hops|credentialCommand|credential_command|secrets|dotenv|defaultConnection|active|lazy|only)"/.test(
+        /"(?:blocklist|blockedTables|blockedFields|blockedColumns|lease|environments|redact|redactColumns|redact_columns|maxRows|max_rows|timeoutMs|timeout_ms|focus|focusHops|focus_hops|credentialCommand|credential_command|secrets|dotenv|env|variables|defaultConnection|active|lazy|only)"/.test(
           config.loadedConfigText,
         ),
       );
@@ -527,36 +539,65 @@ export const main: Main = async () => {
   }
 
   const cliSqlDir = extra.sqlDir ?? process.env.TABLEWALK_SQL_DIR?.trim();
-  const hasConfigSqlDir = Boolean(config.loadedConfigText && /"sqlDir"\s*:/.test(config.loadedConfigText));
-  if (cliSqlDir || hasConfigSqlDir) {
-    const [{ setConnectionSqlDir, setDefaultSqlDir, validateWorkspaceRoot }, { dirname, resolve }] = await Promise.all([
-      import('../sqlWorkspace.js'),
-      import('node:path'),
-    ]);
-    try {
-      const baseDir = config.configPath ? dirname(resolve(config.configPath)) : process.cwd();
+  const hasConfigSqlDir = Boolean(config.loadedConfigText && /"(?:sqlDir|sql_dir)"\s*:/.test(config.loadedConfigText));
+  if (cliSqlDir || hasConfigSqlDir || maybePiped) {
+    const baseDir = config.configPath
+      ? (await import('node:path')).dirname((await import('node:path')).resolve(config.configPath))
+      : process.cwd();
+    const applySqlDir = async () => {
+      let defaultDir: string | undefined;
+      const perConn = new Map<string, string>();
       if (hasConfigSqlDir && config.loadedConfigText) {
         const parsed = JSON.parse(config.loadedConfigText) as Record<string, unknown>;
-        if (typeof parsed.sqlDir === 'string' && parsed.sqlDir.trim()) {
-          setDefaultSqlDir(registry, validateWorkspaceRoot(resolve(baseDir, parsed.sqlDir.trim())));
-        }
+        const rawTop = parsed.sqlDir ?? parsed.sql_dir;
+        if (typeof rawTop === 'string' && rawTop.trim()) defaultDir = rawTop.trim();
         if (Array.isArray(parsed.connections)) {
           const allConns = registry.list();
+          const used = new Set<string>();
           for (const rawConn of parsed.connections) {
             if (!rawConn || typeof rawConn !== 'object') continue;
             const rec = rawConn as Record<string, unknown>;
-            if (typeof rec.sqlDir !== 'string' || !rec.sqlDir.trim()) continue;
-            const name = typeof rec.name === 'string' ? rec.name.trim() : '';
-            const match = allConns.find((c) => c.name === name || c.id === name);
+            const rawDir = rec.sqlDir ?? rec.sql_dir;
+            if (typeof rawDir !== 'string' || !rawDir.trim()) continue;
+            const explicitName = typeof rec.name === 'string' ? rec.name.trim() : '';
+            const fallbackName = typeof rec.url === 'string' && rec.url.trim() ? redact(rec.url.trim()) : '';
+            const name = explicitName || fallbackName;
+            if (!name) continue;
+            const match = allConns.find((c) => !used.has(c.id) && (c.name === name || c.id === name));
             if (match) {
-              setConnectionSqlDir(registry, match.id, validateWorkspaceRoot(resolve(baseDir, rec.sqlDir.trim())));
+              used.add(match.id);
+              perConn.set(match.id, rawDir.trim());
             }
           }
         }
+      } else if (maybePiped) {
+        const { getConnectionConfigExtras, getTopLevelConfigExtras } = await import('../mcp/toolkit.js');
+        const top = getTopLevelConfigExtras(registry);
+        const rawTop = top?.sqlDir ?? top?.sql_dir;
+        if (typeof rawTop === 'string' && rawTop.trim()) defaultDir = rawTop.trim();
+        for (const c of registry.list()) {
+          const ex = getConnectionConfigExtras(registry, c.id);
+          const rawDir = ex?.sqlDir ?? ex?.sql_dir;
+          if (typeof rawDir === 'string' && rawDir.trim()) perConn.set(c.id, rawDir.trim());
+        }
+      }
+      if (!cliSqlDir && !defaultDir && !perConn.size) return;
+      const [{ setConnectionSqlDir, setDefaultSqlDir, validateWorkspaceRoot }, { resolve }] = await Promise.all([
+        import('../sqlWorkspace.js'),
+        import('node:path'),
+      ]);
+      if (defaultDir) {
+        setDefaultSqlDir(registry, validateWorkspaceRoot(resolve(baseDir, defaultDir)));
+      }
+      for (const [id, dir] of perConn) {
+        setConnectionSqlDir(registry, id, validateWorkspaceRoot(resolve(baseDir, dir)));
       }
       if (cliSqlDir) {
         setDefaultSqlDir(registry, validateWorkspaceRoot(cliSqlDir));
       }
+    };
+    try {
+      await applySqlDir();
     } catch (err) {
       console.error(`tablewalk: ${(err as Error).message}`);
       await registry.closeAll().catch(() => {});

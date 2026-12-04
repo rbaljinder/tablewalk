@@ -12,7 +12,15 @@ import { copyFile, mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { Refusal, renderDDL, resolveConnection, scrubSecrets, type DatabaseSchema, type Registry } from '@mistriwork/engine/host';
+import {
+  Refusal,
+  UNTRUSTED_NETWORK,
+  renderDDL,
+  resolveConnection,
+  scrubSecrets,
+  type DatabaseSchema,
+  type Registry,
+} from '@mistriwork/engine/host';
 import { describePostgresCatalog } from '@mistriwork/engine/adapters/postgresCatalog.js';
 import { PgConnectionManager } from '@mistriwork/engine/adapters/postgresPool.js';
 import { refusePostgresReserved, refuseReservedText } from '@mistriwork/engine/adapters/reservedSql.js';
@@ -33,10 +41,10 @@ import { ToolError } from './mcp/toolkit.js';
  * construction.
  */
 const FORBIDDEN_DDL_TARGET =
-  /^(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:(?:GLOBAL|LOCAL)\s+)?(?:DATABASE|TABLESPACE|ROLE|USER|GROUP|SYSTEM|SUBSCRIPTION|SERVER|USER\s+MAPPING|FOREIGN\s+DATA\s+WRAPPER|EVENT\s+TRIGGER|OWNED)\b/i;
+  /^(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:(?:GLOBAL|LOCAL)\s+)?(?:DATABASE|TABLESPACE|ROLE|USER|GROUP|SYSTEM|SUBSCRIPTION|SERVER|USER\s+MAPPING|FOREIGN\s+DATA\s+WRAPPER|EVENT\s+TRIGGER|OWNED|EXTENSION)\b/i;
 
 const ALLOWED_DDL_HEAD =
-  /^(?:CREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:TEMP|TEMPORARY|UNLOGGED|UNIQUE|MATERIALIZED|VIRTUAL)\s+)*(?:TABLE|INDEX|VIEW|TRIGGER|TYPE|DOMAIN|SEQUENCE|SCHEMA|EXTENSION|FUNCTION|PROCEDURE|AGGREGATE|RULE|POLICY|STATISTICS|COLLATION|CAST|OPERATOR|PUBLICATION|TEXT\s+SEARCH)\b|ALTER\s+(?:TABLE|INDEX|VIEW|MATERIALIZED\s+VIEW|SEQUENCE|TYPE|DOMAIN|SCHEMA|FUNCTION|PROCEDURE|AGGREGATE|POLICY|RULE|STATISTICS|COLLATION|OPERATOR|PUBLICATION|TEXT\s+SEARCH)\b|DROP\s+(?:TABLE|INDEX|VIEW|MATERIALIZED\s+VIEW|TRIGGER|TYPE|DOMAIN|SEQUENCE|SCHEMA|EXTENSION|FUNCTION|PROCEDURE|AGGREGATE|POLICY|RULE|STATISTICS|COLLATION|CAST|OPERATOR|PUBLICATION|TEXT\s+SEARCH)\b|COMMENT\s+ON\s+(?:TABLE|COLUMN|INDEX|VIEW|MATERIALIZED\s+VIEW|CONSTRAINT|TRIGGER|TYPE|DOMAIN|SEQUENCE|SCHEMA|FUNCTION|PROCEDURE|AGGREGATE|POLICY|RULE|STATISTICS|COLLATION|CAST|OPERATOR|EXTENSION)\b)/i;
+  /^(?:CREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:TEMP|TEMPORARY|UNLOGGED|UNIQUE|MATERIALIZED|VIRTUAL)\s+)*(?:TABLE|INDEX|VIEW|TRIGGER|TYPE|DOMAIN|SEQUENCE|SCHEMA|FUNCTION|PROCEDURE|AGGREGATE|RULE|POLICY|STATISTICS|COLLATION|CAST|OPERATOR|PUBLICATION|TEXT\s+SEARCH)\b|ALTER\s+(?:TABLE|INDEX|VIEW|MATERIALIZED\s+VIEW|SEQUENCE|TYPE|DOMAIN|SCHEMA|FUNCTION|PROCEDURE|AGGREGATE|POLICY|RULE|STATISTICS|COLLATION|OPERATOR|PUBLICATION|TEXT\s+SEARCH)\b|DROP\s+(?:TABLE|INDEX|VIEW|MATERIALIZED\s+VIEW|TRIGGER|TYPE|DOMAIN|SEQUENCE|SCHEMA|FUNCTION|PROCEDURE|AGGREGATE|POLICY|RULE|STATISTICS|COLLATION|CAST|OPERATOR|PUBLICATION|TEXT\s+SEARCH)\b|COMMENT\s+ON\s+(?:TABLE|COLUMN|INDEX|VIEW|MATERIALIZED\s+VIEW|CONSTRAINT|TRIGGER|TYPE|DOMAIN|SEQUENCE|SCHEMA|FUNCTION|PROCEDURE|AGGREGATE|POLICY|RULE|STATISTICS|COLLATION|CAST|OPERATOR)\b)/i;
 
 /**
  * PostgreSQL routines and transaction commands whose effects survive `ROLLBACK`
@@ -44,29 +52,59 @@ const ALLOWED_DDL_HEAD =
  * expression, or `CREATE FUNCTION` body.
  */
 const PG_NON_TRANSACTIONAL_BODY =
-  /\b(?:prepare\s+transaction|commit\s+prepared|rollback\s+prepared|setval|pg_sleep|pg_sleep_for|pg_sleep_until|pg_advisory_lock\w*|pg_try_advisory_lock\w*|pg_advisory_unlock\w*|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|pg_rotate_logfile|dblink\w*|lo_import|lo_export|lo_create|lo_unlink)\b/i;
+  /\b(?:prepare\s+transaction|commit\s+prepared|rollback\s+prepared|setval|pg_sleep|pg_sleep_for|pg_sleep_until|pg_advisory_lock\w*|pg_try_advisory_lock\w*|pg_advisory_unlock\w*|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|pg_rotate_logfile|dblink\w*|lo_import|lo_export|lo_create|lo_unlink|set\s+(?:local\s+)?(?:statement_timeout|lock_timeout))\b/i;
 
 const SQLITE_COPY_MAX_BYTES = 64 * 1024 * 1024;
 
-function stripLeadingComments(sql: string): string {
+/** Advance past a block comment starting at `start`, honoring PostgreSQL nested `/* /* ... *\/ *\/` comments. */
+function skipBlockComment(sql: string, start: number, nested: boolean): number {
+  let i = start + 2;
+  let depth = 1;
+  while (i < sql.length && depth > 0) {
+    if (nested && sql[i] === '/' && sql[i + 1] === '*') {
+      depth++;
+      i += 2;
+      continue;
+    }
+    if (sql[i] === '*' && sql[i + 1] === '/') {
+      depth--;
+      i += 2;
+      continue;
+    }
+    i++;
+  }
+  return i;
+}
+
+/** Match a PostgreSQL dollar-quote delimiter (`$$` or `$tag$`) at `index`, returning the full delimiter or null. */
+function dollarTagAt(sql: string, index: number): string | null {
+  if (sql[index] !== '$') return null;
+  const match = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/.exec(sql.slice(index));
+  return match ? match[0] : null;
+}
+
+function stripLeadingComments(sql: string, dialect: DatabaseSchema['dialect'] = 'postgres'): string {
+  const nested = dialect === 'postgres';
   let rest = sql.trimStart();
   while (rest.startsWith('--') || rest.startsWith('/*')) {
     if (rest.startsWith('--')) {
       const nl = rest.indexOf('\n');
       rest = nl < 0 ? '' : rest.slice(nl + 1).trimStart();
     } else {
-      const end = rest.indexOf('*/', 2);
-      rest = end < 0 ? '' : rest.slice(end + 2).trimStart();
+      const end = skipBlockComment(rest, 0, nested);
+      rest = rest.slice(end).trimStart();
     }
   }
   return rest;
 }
 
 /**
- * Remove SQL comments so embedded `--` or `/* ... *\/` between keywords
- * (`CREATE /* x *\/ DATABASE`) cannot fool head normalization.
+ * Remove SQL comments so embedded `--` or `/* ... *\/` (including PostgreSQL
+ * nested block comments) between keywords (`CREATE /* x *\/ DATABASE`) cannot
+ * fool head normalization, while preserving string literals and dollar-quoted bodies.
  */
-function stripAllComments(sql: string): string {
+function stripAllComments(sql: string, dialect: DatabaseSchema['dialect'] = 'postgres'): string {
+  const nested = dialect === 'postgres';
   let out = '';
   let i = 0;
   while (i < sql.length) {
@@ -79,11 +117,23 @@ function stripAllComments(sql: string): string {
       continue;
     }
     if (ch === '/' && sql[i + 1] === '*') {
-      const end = sql.indexOf('*/', i + 2);
+      const end = skipBlockComment(sql, i, nested);
       out += ' ';
-      if (end < 0) break;
-      i = end + 2;
+      i = end;
       continue;
+    }
+    if (nested && ch === '$') {
+      const tag = dollarTagAt(sql, i);
+      if (tag) {
+        const close = sql.indexOf(tag, i + tag.length);
+        if (close < 0) {
+          out += sql.slice(i);
+          break;
+        }
+        out += sql.slice(i, close + tag.length);
+        i = close + tag.length;
+        continue;
+      }
     }
     if (ch === "'" || ch === '"') {
       const quote = ch;
@@ -228,18 +278,18 @@ function parseStatements(raw: unknown, dialect: DatabaseSchema['dialect']): stri
     throw err;
   }
   const rawList = dialect === 'sqlite' ? splitSqlite(joined) : splitPostgres(joined);
-  const statements = rawList.map((s) => s.trim()).filter((s) => stripLeadingComments(s).length > 0);
+  const statements = rawList.map((s) => s.trim()).filter((s) => stripLeadingComments(s, dialect).length > 0);
   if (!statements.length) throw new ToolError('invalid_argument', 'verify_ddl: `sql` holds only comments or whitespace.');
 
   for (const [i, stmt] of statements.entries()) {
-    const uncommented = stripAllComments(stmt).trim();
+    const uncommented = stripAllComments(stmt, dialect).trim();
     const normalizedHead = uncommented.replace(/\s+/g, ' ');
-    const preview = stripLeadingComments(stmt).replace(/\s+/g, ' ').slice(0, 40);
+    const preview = stripLeadingComments(stmt, dialect).replace(/\s+/g, ' ').slice(0, 40);
 
     if (FORBIDDEN_DDL_TARGET.test(normalizedHead) || !ALLOWED_DDL_HEAD.test(normalizedHead)) {
       throw new ToolError(
         'invalid_argument',
-        `Statement ${i + 1} ("${preview}…") is not schema DDL. verify_ddl accepts only CREATE, ALTER, DROP, and COMMENT ON schema objects (tables, indexes, views, triggers, types, domains, sequences, schemas, functions, policies) and refuses transaction, session, sequence-value, or database-level commands.`,
+        `Statement ${i + 1} ("${preview}…") is not schema DDL. verify_ddl accepts only CREATE, ALTER, DROP, and COMMENT ON schema objects (tables, indexes, views, triggers, types, domains, sequences, schemas, functions, policies) and refuses transaction, session, sequence-value, extension, or database-level commands.`,
       );
     }
     if (/\bconcurrently\b/i.test(uncommented)) {
@@ -256,10 +306,10 @@ function parseStatements(raw: unknown, dialect: DatabaseSchema['dialect']): stri
           `Statement ${i + 1} uses "${badCall[0]}", which has non-transactional or session-escaping effects in PostgreSQL and is refused by verify_ddl.`,
         );
       }
-      if (/^ALTER\s+TABLE\b/i.test(normalizedHead) && /\bnextval\s*\(/i.test(uncommented)) {
+      if (/\bnextval\s*\(/i.test(uncommented)) {
         throw new ToolError(
           'invalid_argument',
-          `Statement ${i + 1} calls nextval() inside ALTER TABLE, which advances sequences outside rollback in PostgreSQL. Verify with GENERATED BY DEFAULT AS IDENTITY or a separate CREATE SEQUENCE instead.`,
+          `Statement ${i + 1} calls nextval(), which advances sequences outside rollback in PostgreSQL. Verify with GENERATED BY DEFAULT AS IDENTITY or a separate CREATE SEQUENCE instead.`,
         );
       }
     }
@@ -314,6 +364,9 @@ export async function verifyDdl(
             }
           } catch {
             await copyFile(sourceFile, scratch);
+            for (const suffix of ['-wal', '-shm']) {
+              await copyFile(`${sourceFile}${suffix}`, `${scratch}${suffix}`).catch(() => {});
+            }
             seededFromCopy = true;
           }
         }
@@ -394,11 +447,13 @@ export async function verifyDdl(
       minIdle: 0,
       lockTimeoutMs: 2_000,
       capMs: 5_000,
+      ...(options.trusted === false ? { network: UNTRUSTED_NETWORK } : {}),
     });
     try {
       const outcome = await manager.withWriteClient(async (client) => {
         await client.query('BEGIN');
         try {
+          const xidBefore = (await client.query('SELECT txid_current()::text AS xid')).rows[0]?.xid;
           if (config.schemas?.length) {
             await client.query(`SET LOCAL search_path TO ${config.schemas.map((s) => quoteIdent('postgres', s)).join(', ')}`);
           }
@@ -416,8 +471,12 @@ export async function verifyDdl(
               };
             }
           }
-          /* Prove the backend is still inside our transaction block before claiming rollback. */
+          /* Prove the backend is still inside the exact same transaction block before claiming rollback. */
           await client.query('SAVEPOINT __tablewalk_verify_ddl_fence');
+          const xidAfter = (await client.query('SELECT txid_current()::text AS xid')).rows[0]?.xid;
+          if (xidBefore !== undefined && xidAfter !== xidBefore) {
+            throw new ToolError('forbidden', 'verify_ddl detected a transaction boundary change and aborted verification.');
+          }
           const catalog = await describePostgresCatalog(client, {
             schemas: config.schemas ?? [],
             label: schema.label,

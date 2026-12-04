@@ -241,11 +241,14 @@ export function findForeignKeyPaths(
     hops: PathHop[];
   }
 
+  const MAX_BFS_STATES = 20_000;
   const queue: QueueNode[] = [{ tableId: fromTable.id, visited: new Set([fromTable.id]), hops: [] }];
   let shortestFound: number | null = null;
+  let explored = 0;
 
-  while (queue.length > 0) {
+  while (queue.length > 0 && explored < MAX_BFS_STATES) {
     const current = queue.shift()!;
+    explored++;
     if (current.hops.length >= maxHops) continue;
     /* Keep exploring up to `shortestFound + 1` hops so meaningful alternate routes (e.g. direct vs bridge) are shown,
        without enumerating long detours across hubs. */

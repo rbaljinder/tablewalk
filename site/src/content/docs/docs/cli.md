@@ -9,9 +9,6 @@ description: Every command and option of the tablewalk CLI, from serving a datab
 npx tablewalk postgres://localhost/app --schema public --port 4200 --open
 ```
 
-<!-- Remove with the next note once the browser-only release is published. -->
-> Until the browser-only release is published, `npx tablewalk@next` is the current build.
-
 `npx tablewalk --help` prints the short help, `--help all` prints everything, and `tablewalk <command> --help` prints one command's options. An option it does not recognize is an error, not a shrug: `tablewalk --prot 4111` says so rather than serving the default port.
 
 ## Commands

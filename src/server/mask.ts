@@ -128,15 +128,15 @@ function classifyColumn(
   return null;
 }
 
-function maskScalar(kind: MaskKind, value: unknown, hash: number, max: number | undefined): unknown {
+function maskScalar(kind: MaskKind, value: unknown, hash: number, max: number | undefined, explicit = false): unknown {
   if (value === null || value === undefined) return value;
-  if (typeof value === 'boolean') return value;
+  if (typeof value === 'boolean') return explicit ? (hash & 1) === 1 : value;
   if (typeof value === 'number') {
-    if (kind === 'secret' || kind === 'phone' || kind === 'postal') return 100_000 + (hash % 900_000);
+    if (explicit || kind === 'secret' || kind === 'phone' || kind === 'postal') return 100_000 + (hash % 900_000);
     return value;
   }
   if (typeof value === 'bigint') {
-    if (kind === 'secret' || kind === 'phone' || kind === 'postal') return BigInt(100_000 + (hash % 900_000));
+    if (explicit || kind === 'secret' || kind === 'phone' || kind === 'postal') return BigInt(100_000 + (hash % 900_000));
     return value;
   }
   if (value instanceof Uint8Array) {
@@ -145,7 +145,7 @@ function maskScalar(kind: MaskKind, value: unknown, hash: number, max: number | 
     return out;
   }
   if (value instanceof Date) {
-    if (kind === 'dob') return new Date(Date.UTC(1970 + (hash % 35), hash % 12, 1 + (hash % 28)));
+    if (explicit || kind === 'dob') return new Date(Date.UTC(1970 + (hash % 35), hash % 12, 1 + (hash % 28)));
     return value;
   }
   if (typeof value === 'object') {
@@ -296,7 +296,7 @@ export function maskTableRows<Row extends Record<string, unknown>>(
   for (const col of table?.columns ?? []) colMap.set(col.name, col);
 
   const maskedSet = new Set<string>();
-  const plan = new Map<string, { kind: MaskKind | 'auto'; max?: number }>();
+  const plan = new Map<string, { kind: MaskKind | 'auto'; max?: number; explicit?: boolean }>();
 
   const sampleKeys = new Set<string>();
   for (const r of rows.slice(0, 20)) for (const k of Object.keys(r)) sampleKeys.add(k);
@@ -315,7 +315,7 @@ export function maskTableRows<Row extends Record<string, unknown>>(
       explicit,
       peerPii,
     );
-    if (kind) plan.set(colName, { kind, max: meta?.text?.max });
+    if (kind) plan.set(colName, { kind, max: meta?.text?.max, explicit });
     else if (!meta?.allowed?.length) plan.set(colName, { kind: 'auto', max: meta?.text?.max });
   }
 
@@ -342,7 +342,7 @@ export function maskTableRows<Row extends Record<string, unknown>>(
         continue;
       }
       const hash = fnv1a(`${salt}\0${label}\0${colName}\0${String(value)}`);
-      copy[colName] = maskScalar(kind, value, hash, spec?.max);
+      copy[colName] = maskScalar(kind, value, hash, spec?.max, Boolean(spec?.explicit));
       maskedSet.add(colName);
     }
     return copy as Row;
@@ -368,6 +368,7 @@ export function maskViewResult(schema: DatabaseSchema, result: ViewResult, optio
     allowed: boolean;
     kind: MaskKind | null;
     max?: number;
+    explicit?: boolean;
   }
 
   const lockedCache = new Map<string, Set<string>>();
@@ -409,6 +410,7 @@ export function maskViewResult(schema: DatabaseSchema, result: ViewResult, optio
       allowed: Boolean(meta?.allowed?.length),
       kind,
       max: meta?.text?.max,
+      explicit,
     });
   }
 
@@ -429,7 +431,7 @@ export function maskViewResult(schema: DatabaseSchema, result: ViewResult, optio
       }
       if (!kind || isAlreadyMasked(kind, value)) continue;
       const hash = fnv1a(`${salt}\0${tableLabel}\0${colLabel}\0${String(value)}`);
-      copy[outName] = maskScalar(kind, value, hash, spec?.max);
+      copy[outName] = maskScalar(kind, value, hash, spec?.max, Boolean(spec?.explicit));
     }
     return copy;
   });
@@ -453,7 +455,7 @@ export function maskBreakdownResult(
 
   const plan = new Map<
     string,
-    { tableLabel: string; colLabel: string; locked: boolean; allowed: boolean; kind: MaskKind | null; max?: number }
+    { tableLabel: string; colLabel: string; locked: boolean; allowed: boolean; kind: MaskKind | null; max?: number; explicit?: boolean }
   >();
   for (const m of result.resolved ?? []) {
     const canHoldValue =
@@ -487,6 +489,7 @@ export function maskBreakdownResult(
       allowed: Boolean(colMeta?.allowed?.length),
       kind,
       max: colMeta?.text?.max,
+      explicit,
     });
   }
 
@@ -501,10 +504,78 @@ export function maskBreakdownResult(
       let kind = spec?.kind ?? null;
       if (!kind && typeof value === 'string' && EMAIL_VALUE.test(value) && !spec?.allowed) {
         kind = 'email';
+      } else if (!kind && typeof value === 'object' && !(value instanceof Date) && !(value instanceof Uint8Array)) {
+        copy[outName] = maskJsonObject(value, fnv1a(`${salt}\0${tableLabel}\0${colLabel}`));
+        continue;
       }
       if (!kind || isAlreadyMasked(kind, value)) continue;
       const hash = fnv1a(`${salt}\0${tableLabel}\0${colLabel}\0${String(value)}`);
-      copy[outName] = maskScalar(kind, value, hash, spec?.max);
+      copy[outName] = maskScalar(kind, value, hash, spec?.max, Boolean(spec?.explicit));
+    }
+    return copy;
+  });
+
+  return { ...result, rows };
+}
+
+/** Mask group keys and `min`/`max` measures in an `AggregateResult`. */
+function maskAggregateResult(
+  schema: DatabaseSchema,
+  request: Parameters<NonNullable<Adapter['aggregate']>>[0],
+  result: Awaited<ReturnType<NonNullable<Adapter['aggregate']>>>,
+  options: MaskOptions = {},
+): Awaited<ReturnType<NonNullable<Adapter['aggregate']>>> {
+  if (!result.rows.length) return result;
+  const table = findTable(schema, request.table);
+  const locked = table ? structuralColumns(schema, table) : new Set<string>();
+  const peerPii = table ? tableHasPiiPeer(table) : false;
+  const wanted = new Set((options.columns ?? []).map((c) => c.trim().toLowerCase()).filter(Boolean));
+  const salt = options.salt ?? DEFAULT_SALT;
+  const label = table?.id ?? request.table;
+
+  const plan = new Map<
+    string,
+    { colLabel: string; locked: boolean; allowed: boolean; kind: MaskKind | null; max?: number; explicit?: boolean }
+  >();
+  const register = (outName: string, colName: string) => {
+    const meta = table?.columns.find((c) => c.name === colName);
+    const isLocked = locked.has(colName);
+    const explicit = matchesExplicit(wanted, table, colName) || wanted.has(outName.toLowerCase());
+    const kind = isLocked
+      ? null
+      : classifyColumn(table ?? ({ id: label, name: label, columns: [] } as unknown as TableMeta), meta, colName, explicit, peerPii);
+    plan.set(outName, {
+      colLabel: colName,
+      locked: isLocked,
+      allowed: Boolean(meta?.allowed?.length),
+      kind,
+      max: meta?.text?.max,
+      explicit,
+    });
+  };
+  for (const key of request.by ?? []) register(key.name, key.column);
+  for (const measure of request.measures) {
+    if ((measure.fn === 'min' || measure.fn === 'max') && measure.column) register(measure.name, measure.column);
+    else plan.set(measure.name, { colLabel: measure.name, locked: true, allowed: false, kind: null });
+  }
+
+  const rows = result.rows.map((row) => {
+    const copy: Record<string, unknown> = { ...row };
+    for (const [outName, value] of Object.entries(row)) {
+      if (value === null || value === undefined) continue;
+      const spec = plan.get(outName);
+      if (spec?.locked) continue;
+      const colLabel = spec?.colLabel ?? outName;
+      let kind = spec?.kind ?? null;
+      if (!kind && typeof value === 'string' && EMAIL_VALUE.test(value) && !spec?.allowed) {
+        kind = 'email';
+      } else if (!kind && typeof value === 'object' && !(value instanceof Date) && !(value instanceof Uint8Array)) {
+        copy[outName] = maskJsonObject(value, fnv1a(`${salt}\0${label}\0${colLabel}`));
+        continue;
+      }
+      if (!kind || isAlreadyMasked(kind, value)) continue;
+      const hash = fnv1a(`${salt}\0${label}\0${colLabel}\0${String(value)}`);
+      copy[outName] = maskScalar(kind, value, hash, spec?.max, Boolean(spec?.explicit));
     }
     return copy;
   });
@@ -523,6 +594,18 @@ export function maskProfileResult(schema: DatabaseSchema, result: ProfileResult,
   const salt = options.salt ?? DEFAULT_SALT;
   const label = table?.id ?? result.table;
 
+  const scrubUnclassified = (colName: string, allowed: boolean, value: unknown): { value: unknown; changed: boolean } => {
+    if (value === null || value === undefined) return { value, changed: false };
+    if (typeof value === 'string' && EMAIL_VALUE.test(value) && !allowed && !isAlreadyMasked('email', value)) {
+      return { value: maskScalar('email', value, fnv1a(`${salt}\0${label}\0${colName}\0${value}`), undefined), changed: true };
+    }
+    if (typeof value === 'object' && !(value instanceof Date) && !(value instanceof Uint8Array)) {
+      const scrubbed = maskJsonObject(value, fnv1a(`${salt}\0${label}\0${colName}`));
+      if (JSON.stringify(scrubbed) !== JSON.stringify(value)) return { value: scrubbed, changed: true };
+    }
+    return { value, changed: false };
+  };
+
   let anyScrubbed = false;
   const columns = result.columns.map((colProfile) => {
     if (locked.has(colProfile.column)) return colProfile;
@@ -535,7 +618,34 @@ export function maskProfileResult(schema: DatabaseSchema, result: ProfileResult,
       explicit,
       peerPii,
     );
-    if (!kind) return colProfile;
+    if (!kind) {
+      const allowed = Boolean(meta?.allowed?.length);
+      let changed = false;
+      const next: typeof colProfile = { ...colProfile };
+      if ('min' in colProfile) {
+        const res = scrubUnclassified(colProfile.column, allowed, colProfile.min);
+        if (res.changed) {
+          next.min = res.value;
+          changed = true;
+        }
+      }
+      if ('max' in colProfile) {
+        const res = scrubUnclassified(colProfile.column, allowed, colProfile.max);
+        if (res.changed) {
+          next.max = res.value;
+          changed = true;
+        }
+      }
+      if (colProfile.common) {
+        next.common = colProfile.common.map((item) => {
+          const res = scrubUnclassified(colProfile.column, allowed, item.value);
+          if (res.changed) changed = true;
+          return { frac: item.frac, value: res.value };
+        });
+      }
+      if (changed) anyScrubbed = true;
+      return changed ? next : colProfile;
+    }
     anyScrubbed = true;
     const { min: _min, max: _max, common, ...rest } = colProfile;
     return {
@@ -547,7 +657,13 @@ export function maskProfileResult(schema: DatabaseSchema, result: ProfileResult,
               value:
                 item.value === null || item.value === undefined || isAlreadyMasked(kind, item.value)
                   ? item.value
-                  : maskScalar(kind, item.value, fnv1a(`${salt}\0${label}\0${colProfile.column}\0${String(item.value)}`), meta?.text?.max),
+                  : maskScalar(
+                      kind,
+                      item.value,
+                      fnv1a(`${salt}\0${label}\0${colProfile.column}\0${String(item.value)}`),
+                      meta?.text?.max,
+                      explicit,
+                    ),
             })),
           }
         : {}),
@@ -563,7 +679,7 @@ export function maskProfileResult(schema: DatabaseSchema, result: ProfileResult,
 
 /**
  * Wrap an `Adapter` so every row-bearing read (`query`, `runView`, `runBreakdown`,
- * `scopeReads`, `profile`, and write readbacks) deterministically masks PII,
+ * `aggregate`, `scopeReads`, `profile`, and write readbacks) deterministically masks PII,
  * secrets, and `options.columns`, while refusing raw SQL and EXPLAIN.
  */
 export function applyRedaction(
@@ -589,7 +705,12 @@ export function applyRedaction(
         return { ...res, rows: maskTableRows(currentSchema, request.table, res.rows, options).rows };
       },
       count: tx.count.bind(tx),
-      ...(tx.aggregate ? { aggregate: tx.aggregate.bind(tx) } : {}),
+      ...(tx.aggregate
+        ? {
+            aggregate: async (request: Parameters<NonNullable<Adapter['aggregate']>>[0]) =>
+              maskAggregateResult(currentSchema, request, await tx.aggregate!(request), options),
+          }
+        : {}),
       insert: async (request) => {
         const res = await tx.insert(request);
         return res.row ? { ...res, row: maskTableRows(currentSchema, request.table, [res.row], options).rows[0] } : res;
@@ -627,7 +748,10 @@ export function applyRedaction(
     wrapped.runBreakdown = async (def, offset) => maskBreakdownResult(currentSchema, def.base, await runBreakdown(def, offset), options);
   }
   if (adapter.countBreakdown) wrapped.countBreakdown = adapter.countBreakdown.bind(adapter);
-  if (adapter.aggregate) wrapped.aggregate = adapter.aggregate.bind(adapter);
+  if (adapter.aggregate) {
+    const aggregate = adapter.aggregate.bind(adapter);
+    wrapped.aggregate = async (request) => maskAggregateResult(currentSchema, request, await aggregate(request), options);
+  }
   if (adapter.scopeReads) {
     const scopeReads = adapter.scopeReads.bind(adapter);
     wrapped.scopeReads = async (scope) => {
@@ -642,7 +766,11 @@ export function applyRedaction(
         countView: bound.countView.bind(bound),
         runBreakdown: async (def, offset) => maskBreakdownResult(currentSchema, def.base, await bound.runBreakdown(def, offset), options),
         countBreakdown: bound.countBreakdown.bind(bound),
-        ...(bound.aggregate ? { aggregate: bound.aggregate.bind(bound) } : {}),
+        ...(bound.aggregate
+          ? {
+              aggregate: async (request) => maskAggregateResult(currentSchema, request, await bound.aggregate!(request), options),
+            }
+          : {}),
         ...(bound.countEach ? { countEach: bound.countEach.bind(bound) } : {}),
       };
     };

@@ -86,12 +86,18 @@ export function SqlCodeEditor({
   const backdropRef = useRef<HTMLPreElement>(null);
   const onValueChangeRef = useRef(onValueChange);
   const onCaretChangeRef = useRef(onCaretChange);
+  const latestValueRef = useRef(value);
   onValueChangeRef.current = onValueChange;
   onCaretChangeRef.current = onCaretChange;
+  latestValueRef.current = value;
 
   useEffect(() => {
     const node = inputRef.current;
     if (!node) return;
+    /* When SqlPane toggles the Files sidebar, SqlCodeEditor remounts; restore the live tab text rather than the stale initial draft. */
+    if (node.value !== latestValueRef.current) {
+      node.value = latestValueRef.current;
+    }
     const detach = attachComplete(node, sqlSuggestions, {
       anchor: 'caret',
       split: tokenAt,

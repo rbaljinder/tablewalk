@@ -9,8 +9,7 @@
  *   6. Compiled-SQL `Plan` button (`EXPLAIN` / `EXPLAIN QUERY PLAN`) in `#explain-pane`
  *   7. Live external MCP agent topbar pill + background `Follow agent` co-browsing.
  *
- * Loaded dynamically from `workbench.js` so zero bytes land in the cold first-paint JS/CSS budget,
- * and every injected quick button carries `tabIndex = -1` so keyboard roving and Tab-stop order stay untouched.
+ * Loaded dynamically from `workbench.js` so zero bytes land in the cold first-paint JS/CSS budget.
  */
 import { splitQuery } from '@mistriwork/engine/shared/clauses.js';
 import {
@@ -334,9 +333,11 @@ export function extractVisibleGridData(tableEl) {
         if (td.classList.contains('null') || td.querySelector('.null')) return null;
         const txt = td.textContent?.trim() ?? '';
         if (!txt) return '';
-        const cleaned = txt.replace(/,/g, '');
-        if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(cleaned) && Math.abs(Number(cleaned)) <= Number.MAX_SAFE_INTEGER) {
-          return Number(cleaned);
+        if (/^-?(?:0|[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d*)(?:\.\d+)?$/.test(txt)) {
+          const cleaned = txt.replace(/,/g, '');
+          if (Math.abs(Number(cleaned)) <= Number.MAX_SAFE_INTEGER) {
+            return Number(cleaned);
+          }
         }
         return txt;
       }),
@@ -479,7 +480,6 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
       for (const [kind, label, count] of opts) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.tabIndex = -1;
         btn.className = `wb-sidebar-seg-btn${sidebarKind === kind ? ' active' : ''}`;
         btn.setAttribute('aria-pressed', String(sidebarKind === kind));
         btn.addEventListener('click', () => applySidebarKind(kind));
@@ -515,13 +515,21 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
 
   /* ---------- Inline Column Profile & Change Impact Popovers + Record Modals ---------- */
 
+  /** @type {HTMLElement | null} */
+  let lastModalTrigger = null;
+
   const closeProfilePopover = () => {
     shellById('wb-col-profile-popover')?.remove();
     shellById('wb-col-impact-popover')?.remove();
+    const hadModal = Boolean(shellById('wb-record-modal'));
     shellById('wb-record-modal')?.remove();
     shellById('wb-cell-inspector-popover')?.remove();
     shellById('wb-col-chooser-popover')?.remove();
     shellById('wb-copy-rows-popover')?.remove();
+    if (hadModal && lastModalTrigger?.isConnected) {
+      lastModalTrigger.focus();
+    }
+    if (hadModal) lastModalTrigger = null;
   };
 
   /**
@@ -534,28 +542,39 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     pop.style.left = `${Math.max(12, Math.min(anchorBox.left, view.width - 360))}px`;
     pop.style.top = `${Math.max(12, Math.min(anchorBox.bottom + 6, view.height - 280))}px`;
     (portalRoot() ?? shellBody()).append(pop);
+    let listenersAttached = false;
+    const cleanup = () => {
+      if (!listenersAttached) return;
+      listenersAttached = false;
+      removeHostListener(document, 'mousedown', onOutside, true);
+      removeHostListener(document, 'keydown', onEsc, true);
+    };
+    const dismiss = () => {
+      cleanup();
+      pop.remove();
+    };
     const onOutside = (/** @type {MouseEvent} */ ev) => {
       if (!pop.isConnected) {
-        removeHostListener(document, 'mousedown', onOutside, true);
+        cleanup();
         return;
       }
       if (!pop.contains(/** @type {Node} */ (ev.target))) {
-        pop.remove();
-        removeHostListener(document, 'mousedown', onOutside, true);
+        dismiss();
       }
     };
     const onEsc = (/** @type {KeyboardEvent} */ ev) => {
       if (!pop.isConnected) {
-        removeHostListener(document, 'keydown', onEsc, true);
+        cleanup();
         return;
       }
       if (ev.key === 'Escape') {
         ev.stopPropagation();
-        pop.remove();
-        removeHostListener(document, 'keydown', onEsc, true);
+        dismiss();
       }
     };
     window.setTimeout(() => {
+      if (!pop.isConnected) return;
+      listenersAttached = true;
       addHostListener(document, 'mousedown', onOutside, true);
       addHostListener(document, 'keydown', onEsc, true);
     }, 0);
@@ -570,7 +589,7 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
   const openCellInspector = (td, colName, tableId) => {
     closeProfilePopover();
     const isNull = td.classList.contains('null') || Boolean(td.querySelector('.null'));
-    const rawText = isNull ? '' : (td.textContent ?? '');
+    const rawText = isNull ? '' : td.getAttribute('title') || td.textContent || '';
     const info = inspectCellValue(rawText, isNull);
 
     const pop = document.createElement('div');
@@ -633,7 +652,7 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
       void navigator.clipboard
         .writeText(info.formatted)
         .then(() => toast(say('cellCopiedToast'), 'ok'))
-        .catch(() => toast(say('copyFailedToast'), 'bad'));
+        .catch(() => toast(say('copyFailedToast'), 'error'));
     });
     actions.append(copyBtn);
 
@@ -792,7 +811,7 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
         void navigator.clipboard
           .writeText(text)
           .then(() => toast(say('copiedRowsToast', { count: rows.length, format: shortName }), 'ok'))
-          .catch(() => toast(say('copyFailedToast'), 'bad'));
+          .catch(() => toast(say('copyFailedToast'), 'error'));
       });
       pop.append(btn);
     }
@@ -1085,6 +1104,7 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
    */
   const openRecordFixtureModal = (tableId, recordKey) => {
     closeProfilePopover();
+    lastModalTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const activeConn = /** @type {Array<{ id: string; redactsRows?: boolean }>} */ (state.connections ?? []).find(
       (c) => c.id === state.activeConnection,
     );
@@ -1105,6 +1125,7 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     const card = document.createElement('div');
     card.className = 'wb-modal-card';
     card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
     const titleText = say('fixtureModalTitle', { table: tableId });
     card.setAttribute('aria-label', titleText);
 
@@ -1191,12 +1212,21 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     copyBtn.addEventListener('click', () => {
       if (!latestData) return;
       const text = format === 'sql' ? latestData.sql : JSON.stringify({ tables: latestData.tables }, null, 2);
-      void navigator.clipboard?.writeText(text).then(() => {
-        copyBtn.textContent = say('fixtureCopiedBtn');
-        window.setTimeout(() => {
-          if (copyBtn.isConnected) copyBtn.textContent = say('fixtureCopyBtn');
-        }, 1500);
-      });
+      if (!navigator.clipboard?.writeText) {
+        toast(say('copyFailedToast'), 'error');
+        return;
+      }
+      void navigator.clipboard
+        .writeText(text)
+        .then(() => {
+          copyBtn.textContent = say('fixtureCopiedBtn');
+          window.setTimeout(() => {
+            if (copyBtn.isConnected) copyBtn.textContent = say('fixtureCopyBtn');
+          }, 1500);
+        })
+        .catch(() => {
+          toast(say('copyFailedToast'), 'error');
+        });
     });
 
     let reqSeq = 0;
@@ -1245,6 +1275,7 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     card.append(head, toolbar, pre);
     backdrop.append(card);
     (portalRoot() ?? shellBody()).append(backdrop);
+    closeBtn.focus();
     loadFixture();
   };
 
@@ -1254,6 +1285,7 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
    */
   const openRecordCompareModal = (tableId, recordKey) => {
     closeProfilePopover();
+    lastModalTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const backdrop = document.createElement('div');
     backdrop.id = 'wb-record-modal';
     backdrop.className = 'wb-modal-backdrop';
@@ -1264,6 +1296,7 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     const card = document.createElement('div');
     card.className = 'wb-modal-card';
     card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
     const titleText = say('compareRecordModalTitle', { table: tableId });
     card.setAttribute('aria-label', titleText);
 
@@ -1284,6 +1317,7 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     card.append(head, body);
     backdrop.append(card);
     (portalRoot() ?? shellBody()).append(backdrop);
+    closeBtn.focus();
 
     void api('/api/agent/call', {
       name: 'record',
@@ -1547,7 +1581,6 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
         btn = document.createElement('button');
         btn.id = 'wb-filter-toggle';
         btn.type = 'button';
-        btn.tabIndex = -1;
         btn.title = say('toggleQuickFilters');
         btn.addEventListener('click', () => {
           filtersCollapsed = !shellBody().classList.contains('wb-filters-collapsed');
@@ -1576,7 +1609,6 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
         const colBtn = document.createElement('button');
         colBtn.id = 'wb-col-chooser-btn';
         colBtn.type = 'button';
-        colBtn.tabIndex = -1;
         colBtn.className = 'wb-filter-toggle';
         colBtn.title = say('columnsBtnTitle');
         colBtn.textContent = say('columnsBtn');
@@ -1597,7 +1629,6 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
         const copyBtn = document.createElement('button');
         copyBtn.id = 'wb-copy-rows-btn';
         copyBtn.type = 'button';
-        copyBtn.tabIndex = -1;
         copyBtn.className = 'wb-filter-toggle';
         copyBtn.title = say('copyRowsBtnTitle');
         copyBtn.textContent = say('copyRowsBtn');
@@ -1667,7 +1698,6 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
         const planBtn = document.createElement('button');
         planBtn.id = 'wb-explain-plan-btn';
         planBtn.type = 'button';
-        planBtn.tabIndex = -1;
         planBtn.className = 'wb-explain-plan-btn';
         planBtn.title = say('explainPlanTitle');
         planBtn.textContent = say('explainPlanBtn');
@@ -1734,7 +1764,6 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
         const fixBtn = document.createElement('button');
         fixBtn.id = 'wb-extract-fixture-btn';
         fixBtn.type = 'button';
-        fixBtn.tabIndex = -1;
         fixBtn.className = 'ghost';
         fixBtn.title = say('extractFixtureTitle');
         fixBtn.textContent = say('extractFixtureBtn');
@@ -1751,7 +1780,6 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
         const cmpBtn = document.createElement('button');
         cmpBtn.id = 'wb-compare-record-btn';
         cmpBtn.type = 'button';
-        cmpBtn.tabIndex = -1;
         cmpBtn.className = 'ghost';
         cmpBtn.title = say('compareRecordEnvsTitle');
         cmpBtn.textContent = say('compareRecordEnvsBtn');
@@ -1818,7 +1846,6 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
 
       const shapeBtn = document.createElement('button');
       shapeBtn.type = 'button';
-      shapeBtn.tabIndex = -1;
       shapeBtn.className = 'ghost wb-landing-tool';
       shapeBtn.textContent = say('checkShapeChip');
       shapeBtn.addEventListener('click', () => openShapeCheck('lint'));
@@ -1827,7 +1854,6 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
       if ((state.schema?.tables?.length ?? 0) >= 2) {
         const pathBtn = document.createElement('button');
         pathBtn.type = 'button';
-        pathBtn.tabIndex = -1;
         pathBtn.className = 'ghost wb-landing-tool';
         pathBtn.textContent = say('joinPathsChip');
         pathBtn.addEventListener('click', () => openShapeCheck('paths'));
@@ -1879,6 +1905,9 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
   let totalExternalMcpCalls = 0;
   let lastExternalTool = '';
   let mcpSupported = true;
+  let mcpPollInFlight = false;
+  /** @type {number | null} */
+  let mcpPollTimer = null;
 
   const syncAgentPill = () => {
     const actionsBar = shellQuery('.topbar-actions');
@@ -1892,7 +1921,6 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
       pill = document.createElement('button');
       pill.id = 'wb-agent-pill';
       pill.type = 'button';
-      pill.tabIndex = -1;
       pill.className = 'wb-agent-pill';
       pill.title = say('agentLiveTitle');
       pill.addEventListener('click', () => openAgentConsole?.());
@@ -1912,12 +1940,17 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
   };
 
   const pollExternalMcp = () => {
-    if (!mcpSupported || document.hidden || shell().inApp() || !canUseDatabaseTools()) return;
+    if (!mcpSupported || mcpPollInFlight || document.hidden || shell().inApp() || !canUseDatabaseTools()) return;
+    mcpPollInFlight = true;
     const since = seenMcpSeq > 0 ? seenMcpSeq : 0;
     void api(`/api/agent/activity?since=${since}`)
       .then((data) => {
         if (data?.mcpEndpoint === null) {
           mcpSupported = false;
+          if (mcpPollTimer !== null) {
+            window.clearInterval(mcpPollTimer);
+            mcpPollTimer = null;
+          }
           return;
         }
         const calls = Array.isArray(data?.calls) ? data.calls.filter((c) => c && (c.via === 'mcp' || c.via === 'mcp-http')) : [];
@@ -1934,7 +1967,7 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
           const newest = calls[0];
           if (newest?.tool) lastExternalTool = String(newest.tool);
           const following = Boolean(loadJson(FOLLOW_AGENT_KEY, false));
-          const consoleOpen = Boolean(shellQuery('[role="dialog"][aria-label="Agent console"]'));
+          const consoleOpen = Boolean(shellQuery('[role="dialog"].agent-console'));
           if (following && !consoleOpen && newest && !newest.isError) {
             const link =
               (Array.isArray(newest.links) && typeof newest.links[0] === 'string' ? newest.links[0] : undefined) ??
@@ -1945,10 +1978,13 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
         if (nextSeq > seenMcpSeq) seenMcpSeq = nextSeq;
         syncAgentPill();
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        mcpPollInFlight = false;
+      });
   };
 
-  window.setInterval(pollExternalMcp, 3000);
+  mcpPollTimer = window.setInterval(pollExternalMcp, 3000);
 
   let rafPending = false;
   const scheduleSync = () => {

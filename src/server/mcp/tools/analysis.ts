@@ -52,7 +52,7 @@ export const definitions = [
         sampled: { type: 'number', description: 'Rows the fractions are relative to, when `source` is sample.' },
         source: {
           type: 'string',
-          enum: ['statistics', 'scan'],
+          enum: ['statistics', 'sample', 'scan'],
           description:
             'statistics: the planner’s kept numbers, sample-based and free. scan: computed by reading the table. sample: a bounded slice of a table too large to scan.',
         },
@@ -355,6 +355,7 @@ export const definitions = [
     outputSchema: {
       type: 'object',
       properties: {
+        connection: { type: 'string' },
         table: { type: 'string' },
         column: { type: 'string' },
         rows: { type: 'number', description: 'Rows in the table being changed.' },

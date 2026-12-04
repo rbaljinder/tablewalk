@@ -1,5 +1,60 @@
 # Changelog
 
+## 1.0.0
+
+First stable **1.0.0** release of `tablewalk`, built on `@mistriwork/engine`, `@mistriwork/kit`, and `@mistriwork/ui` at
+exact version `1.0.0` and published under npm's `latest` tag alongside multi-arch `ghcr.io/rbaljinder/tablewalk:1.0.0`
+/ `:latest` container images and macOS, Windows, and Linux desktop installers.
+
+- **Mistri `1.0.0` Platform Upgrade:**
+  - Updated `@mistriwork/engine`, `@mistriwork/kit`, and `@mistriwork/ui` to stable `1.0.0`; moved browser-only
+    `@ui-sdk/core` and `@ui-sdk/react` (`0.1.0-beta.23`) out of runtime `dependencies` into `devDependencies` and
+    dropped unused `@tanstack/react-table` so `npx tablewalk`, the Docker image, and desktop bundles stay lean and carry
+    zero build-toolchain binaries.
+  - Promoted **`Signal Teal`** (cool slate-white / crisp midnight dark surfaces, square `0px`/`2px` instrument geometry,
+    dot-matrix schema canvas, and high-contrast teal links) as the native `1.0.0` default look in `looks/native.css`,
+    while moving **`Folio`** to a selectable on-demand host look (`?look=folio`) so zero looks are lost.
+  - Gained Mistri `1.0.0`'s new **`Parlor`** and **`Signal`** built-in looks plus **`Fern`** and **`Sky`** palettes
+    (bringing the browser to twenty-three built-in looks: native `Signal Teal`, eleven on-demand host looks including
+    `Folio`, and eleven shared Mistri themes × fourteen palettes), softened table typography and `table.primary`
+    ThemePart styling, consolidated Undo journal storage, `Server-Timing` query/pipelining telemetry, and updated
+    App-command refusal coverage (`api`, `audit`, `deploy`, `diff`, `doctor`, `policy`, `upgrade`).
+- **Pre-1.0.0 Security & Policy Hardening:**
+  - Hardened PostgreSQL `verify_ddl` comment/dollar-quote scanning against nested block comments (`/* /* ... */ */`),
+    blocked `CREATE EXTENSION`, `SET statement_timeout`/`lock_timeout`, and `nextval()` across all statements, sealed
+    untrusted dials with `UNTRUSTED_NETWORK`, and verified unchanged `txid_current()` before rollback.
+  - Refused remote (`!trusted`) mutations to `url`, `schemas`, `pool`, `database`, `env`, and tier-changing renames on
+    config-backed connections in `POST /api/connections/update`, sealed untrusted PostgreSQL `perf` dials with
+    `UNTRUSTED_NETWORK`, scrubbed resolved credentials and `credentialCommand` stderr on failure, scoped dynamic
+    credentials per connection, enforced `maxRows` and `timeoutMs` across HTTP `/api/sql`, `/api/sql/script`, and
+    expanded `record` reads with per-registry egress tracking, serialized confirmed `POST /api/revert`, and enforced
+    policy loading on unnamed `tablewalk.json` connections and `migrate`.
+  - Closed dangling-symlink escapes in `sqlWorkspace`, enforced raw-SQL fencing on `--focus` even when the focal
+    neighborhood covers every table, extended `redact` / `redactColumns` masking to `aggregate`, all scalar types for
+    explicitly redacted columns, breakdown JSON values, and profile samples, copied SQLite `-wal`/`-shm` sidecars in
+    `verify_ddl` copy fallback, capped HTTP JSON-RPC batches, and settled pending stdio elicitations on disconnect.
+- **Workbench, CLI & Desktop Polish:**
+  - Fixed `SqlPane` preserving typed SQL when toggling the **Files** sidebar, syntax-highlighted textarea visibility
+    under lazy-loaded host looks (`Braun`, `Blueprint`, `Console`, `Instrument`), subfolder preservation on browser
+    `.sql` saves, `Escape` handling over confirmation modals, duplicate SQL result column preservation, stale async
+    response guards in `SqlPane` and `AgentConsole`, deferred CSV object-URL revocation, and standard `'error'` toast
+    styling.
+  - Fixed `parseConnectionUrl` crashing on raw `%` characters, `PageBuilder` spacing dropdowns under non-English
+    locales, `PagePreview` preserving body-level ThemePart tokens, `ShapeCheck` surfacing MCP `isError` refusals and
+    emitting SQLite-aware Environment Drift guidance, `Cell Inspector` reading full un-truncated values, `Copy rows`
+    preserving comma-separated text, autocomplete listener/timer/range cleanup and live `Ask` preview sync, keyboard
+    Tab reachability and `aria-modal` focus restoration for Workbench actions and modals, single-row `.record-heading`
+    action sizing under `Signal`, and global `⌘Z` Undo standing aside behind open dialogs.
+  - Fixed CLI `--flag=value` parsing for browser flags, `--verify-ddl -` piped stdin splits, `sql_dir` / piped
+    `"sqlDir"` resolution, IPv6 bracketed startup URLs, clean `closeServices()` shutdown, `--call record --format
+    tsv|md` formatting, bounded foreign-key path BFS against dense-schema hangs, late-UTC `future-timestamp` anomaly
+    cutoffs, tightened `insert_graph` ref matching, `delete_graph` key validation, and complete MCP `outputSchema`
+    fields (`profile`, `record`, `find`, `change_impact`, `delete_graph`, `revert`).
+  - Fixed cross-platform Windows builds in `scripts/build.mjs` and `desktop/scripts/stage.mjs`, expanded Desktop's file
+    picker to include `.sql`, `.csv`, `.tsv`, `.ndjson`, and `.jsonl`, updated Electron to `^43.9.0` (Node 24.23+),
+    updated `site/` Astro to `^7.4.14` (0 audit vulnerabilities), added a `1.x` stability commitment to `README.md`,
+    gated desktop releases on CI, and serialized GitHub Release publishing with extracted changelog notes.
+
 ## 1.0.0-rc.25
 
 Built on `@mistriwork/engine`, `@mistriwork/kit` and `@mistriwork/ui` at exactly `1.0.0-rc.91`.

@@ -16,11 +16,13 @@ import {
   type Registry,
 } from '@mistriwork/engine/host';
 import {
+  addSessionEgress,
   getConnectionRuntimePolicy,
+  getSessionEgress,
   openFor,
   recordAgentActivity,
   resolveFanoutEntries,
-  sessionEgress,
+  withRowBudgetLock,
   type Handler,
   ToolError,
   errorCodeOf,
@@ -78,8 +80,8 @@ async function callTool(
   signal: AbortSignal,
   trusted?: boolean,
   fallbackConnection?: string,
-): Promise<Record<string, unknown>> {
-  if (name === 'connections') return schemaTools.connections(registry);
+): Promise<{ answered: Record<string, unknown>; rowsRead?: number }> {
+  if (name === 'connections') return { answered: await schemaTools.connections(registry) };
   const opened = await openFor(registry, name === 'diff' ? (args.from ?? args.connection) : args.connection, {
     env: name === 'diff' ? (args.fromEnv ?? args.env) : args.env,
     write: WRITE_NAMES.has(name) || name === 'verify_ddl',
@@ -88,82 +90,94 @@ async function callTool(
   const handler = HANDLERS.get(name);
   if (!handler) throw new ToolError('not_found', `No tool called "${name}".`);
 
-  let effectiveArgs = args;
   const policy = getConnectionRuntimePolicy(registry, opened.id);
   const readsRows =
-    ROW_ONLY_TOOLS.has(name) ||
-    name === 'fixture' ||
-    (name === 'find' && args.value !== undefined && args.value !== null && String(args.value).trim() !== '');
-  if (readsRows && policy?.maxRows !== undefined) {
-    const already = sessionEgress.get(opened.id) ?? 0;
-    const remaining = policy.maxRows - already;
-    if (remaining <= 0) {
-      throw new ToolError(
-        'limit',
-        `Session row budget exhausted on "${opened.id}" (${already}/${policy.maxRows} rows read). Narrow your session or raise "maxRows".`,
-      );
-    }
-    if (name === 'export') {
-      const asked = args.limit === undefined || args.limit === null ? Infinity : Math.floor(Number(args.limit));
-      effectiveArgs = { ...effectiveArgs, limit: Math.min(asked, remaining) };
-    } else if (name === 'sql') {
-      const asked = args.limit === undefined || args.limit === null ? 100 : Math.floor(Number(args.limit));
-      effectiveArgs = { ...effectiveArgs, limit: Math.min(asked, remaining) };
-    } else if (name === 'fixture') {
-      const asked = args.max === undefined || args.max === null ? 200 : Math.floor(Number(args.max));
-      effectiveArgs = { ...effectiveArgs, max: Math.min(asked, remaining) };
-    } else if (name === 'record') {
-      const keyCount = Array.isArray(args.keys) ? args.keys.length : 1;
-      if (keyCount > remaining) {
+    ROW_ONLY_TOOLS.has(name) || (name === 'find' && args.value !== undefined && args.value !== null && String(args.value).trim() !== '');
+
+  const runOnce = async (): Promise<{ answered: Record<string, unknown>; rowsRead?: number }> => {
+    let effectiveArgs = args;
+    if (readsRows && policy?.maxRows !== undefined) {
+      const already = getSessionEgress(registry, opened.id);
+      const remaining = policy.maxRows - already;
+      if (remaining <= 0) {
         throw new ToolError(
           'limit',
-          `Reading ${keyCount} records would exceed the remaining session row budget on "${opened.id}" (${remaining} of ${policy.maxRows} left).`,
+          `Session row budget exhausted on "${opened.id}" (${already}/${policy.maxRows} rows read). Narrow your session or raise "maxRows".`,
         );
       }
-      if (args.expand !== undefined && Number(args.expand) > 0 && remaining <= keyCount) {
-        effectiveArgs = { ...effectiveArgs, expand: 0 };
+      if (name === 'export') {
+        const asked = args.limit === undefined || args.limit === null ? Infinity : Math.floor(Number(args.limit));
+        effectiveArgs = { ...effectiveArgs, limit: Math.min(asked, remaining) };
+      } else if (name === 'sql') {
+        const asked = args.limit === undefined || args.limit === null ? 100 : Math.floor(Number(args.limit));
+        effectiveArgs = { ...effectiveArgs, limit: Math.min(asked, remaining) };
+      } else if (name === 'fixture') {
+        const asked = args.max === undefined || args.max === null ? 100 : Math.floor(Number(args.max));
+        effectiveArgs = { ...effectiveArgs, max: Math.min(asked, remaining) };
+      } else if (name === 'record') {
+        const keyCount = Array.isArray(args.keys) ? args.keys.length : 1;
+        if (keyCount > remaining) {
+          throw new ToolError(
+            'limit',
+            `Reading ${keyCount} records would exceed the remaining session row budget on "${opened.id}" (${remaining} of ${policy.maxRows} left).`,
+          );
+        }
+        if (args.expand !== undefined && Number(args.expand) > 0 && remaining <= keyCount) {
+          effectiveArgs = { ...effectiveArgs, expand: 0 };
+        }
       }
     }
-  }
 
-  if (policy?.timeoutMs !== undefined) {
-    const capMs = policy.timeoutMs;
-    if (name === 'sql') {
-      const askedTimeout =
-        effectiveArgs.timeout_ms === undefined || effectiveArgs.timeout_ms === null ? capMs : Number(effectiveArgs.timeout_ms);
-      if (Number.isFinite(askedTimeout)) {
-        effectiveArgs = { ...effectiveArgs, timeout_ms: Math.min(askedTimeout, capMs) };
+    let answered: Record<string, unknown>;
+    if (policy?.timeoutMs !== undefined) {
+      const capMs = policy.timeoutMs;
+      if (name === 'sql') {
+        const askedTimeout =
+          effectiveArgs.timeout_ms === undefined || effectiveArgs.timeout_ms === null ? capMs : Number(effectiveArgs.timeout_ms);
+        if (Number.isFinite(askedTimeout)) {
+          effectiveArgs = { ...effectiveArgs, timeout_ms: Math.min(askedTimeout, capMs) };
+        }
       }
+      const timeoutCtrl = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          timeoutCtrl.abort();
+          reject(new StatementStopped('timeout', capMs));
+        }, capMs);
+        timer.unref();
+      });
+      const combined = AbortSignal.any([signal, timeoutCtrl.signal]);
+      try {
+        const work = withCancellation(combined, () => handler({ registry, args: effectiveArgs, trusted, ...opened }));
+        work.catch(() => {});
+        answered = await Promise.race([work, deadline]);
+        if (timeoutCtrl.signal.aborted && !signal.aborted) {
+          throw new StatementStopped('timeout', capMs);
+        }
+      } catch (err) {
+        if (timeoutCtrl.signal.aborted && !signal.aborted) {
+          throw new StatementStopped('timeout', capMs, { cause: err });
+        }
+        throw err;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    } else {
+      answered = await handler({ registry, args: effectiveArgs, trusted, ...opened });
     }
-    const timeoutCtrl = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        timeoutCtrl.abort();
-        reject(new StatementStopped('timeout', capMs));
-      }, capMs);
-      timer.unref();
-    });
-    const combined = AbortSignal.any([signal, timeoutCtrl.signal]);
-    try {
-      const work = withCancellation(combined, () => handler({ registry, args: effectiveArgs, trusted, ...opened }));
-      work.catch(() => {});
-      const out = await Promise.race([work, deadline]);
-      if (timeoutCtrl.signal.aborted && !signal.aborted) {
-        throw new StatementStopped('timeout', capMs);
-      }
-      return out;
-    } catch (err) {
-      if (timeoutCtrl.signal.aborted && !signal.aborted) {
-        throw new StatementStopped('timeout', capMs, { cause: err });
-      }
-      throw err;
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
-  }
 
-  return handler({ registry, args: effectiveArgs, trusted, ...opened });
+    const rowsRead = countRowsReturned(name, answered);
+    if (rowsRead && typeof answered.connection === 'string') {
+      addSessionEgress(registry, answered.connection, rowsRead);
+    }
+    return { answered, rowsRead };
+  };
+
+  if (readsRows && policy?.maxRows !== undefined) {
+    return withRowBudgetLock(registry, opened.id, runOnce);
+  }
+  return runOnce();
 }
 
 /**
@@ -317,7 +331,7 @@ export function agentTools(registry: Registry, options: { trusted?: boolean } = 
 }
 
 /** Tools whose whole answer is row data. */
-const ROW_ONLY_TOOLS = new Set(['query', 'sql', 'record', 'breakdown', 'export']);
+const ROW_ONLY_TOOLS = new Set(['query', 'sql', 'record', 'breakdown', 'export', 'fixture']);
 /** Tools that hand the database a statement it did not build. */
 const SQL_TOOLS = new Set(['sql', 'explain', 'verify_ddl']);
 
@@ -469,12 +483,10 @@ export async function runTool(
           const envStarted = Date.now();
           try {
             const perEnvArgs = { ...baseArgs, connection: entry.id };
-            const answered = await withCancellation(signal, () => callTool(registry, name, perEnvArgs, signal, options.trusted, entry.id));
+            const { answered, rowsRead: envRows } = await withCancellation(signal, () =>
+              callTool(registry, name, perEnvArgs, signal, options.trusted, entry.id),
+            );
             if (signal.aborted) throw new StatementStopped('cancelled');
-            const envRows = countRowsReturned(name, answered);
-            if (envRows && typeof answered.connection === 'string') {
-              sessionEgress.set(answered.connection, (sessionEgress.get(answered.connection) ?? 0) + envRows);
-            }
             if (envRows) totalRowsRead += envRows;
             return {
               connection: entry.id,
@@ -528,7 +540,7 @@ export async function runTool(
     }
 
     const started = Date.now();
-    const answered = await withCancellation(signal, () =>
+    const { answered, rowsRead: rows } = await withCancellation(signal, () =>
       callTool(registry, name, args, signal, options.trusted, options.fallbackConnection),
     );
     /* A read the client cancelled answers as cancelled even when its last
@@ -540,7 +552,6 @@ export async function runTool(
        the data rows it returned, and — on the write tools — the rows
        it changed. The read/write split is deliberate: an update that
        read nothing and wrote one row should say exactly that. */
-    const rows = countRowsReturned(name, answered);
     const dryRun = answered.dryRun === true;
     const affected = typeof answered.affected === 'number' ? answered.affected : undefined;
     /* A graph counts its own list rather than an `affected` it never has —
@@ -565,9 +576,6 @@ export async function runTool(
           : (graphOut ?? graphIn);
     const removals = name === 'delete' || name === 'delete_graph';
     const inserted = dryRun ? undefined : name === 'insert' && answered.inserted === true ? 1 : graphIn;
-    if (rows && typeof answered.connection === 'string') {
-      sessionEgress.set(answered.connection, (sessionEgress.get(answered.connection) ?? 0) + rows);
-    }
     const ms = Date.now() - started;
     const structured = {
       ...answered,

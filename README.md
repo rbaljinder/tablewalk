@@ -15,13 +15,10 @@ npx tablewalk mydata.sqlite   # or your own: SQLite, Postgres, .sql dump, or .cs
 npx tablewalk                 # or nothing, and the page asks for a connection
 ```
 
-<!-- Remove with the next note once the browser-only release is published. -->
-> Until the browser-only release is published, `npx tablewalk@next` is the current build.
-
 No config, no build step, no schema to define first — it reads the catalog on
 connect (and hydrates `.sql` dumps or `.csv` / `.tsv` / `.ndjson` files and folders into an ephemeral read-only SQLite database with inferred keys and `<stem>_id` foreign keys). **Read-only** until you turn editing on, per connection. Runs from
-`npx`, a [Docker image](#docker-and-a-desktop-app), or a desktop app. It needs
-Node 24.22.1 or newer (`engines` in `package.json`); an older Node is refused at
+`npx`, a [Docker image](#docker-and-a-desktop-app), or a desktop app. It targets
+Node 24.22.1 or newer (`engines` in `package.json`); any Node older than 24 is refused at
 start with one line that says so.
 
 `npx tablewalk` with no target opens a page that asks for a connection: a form
@@ -214,10 +211,11 @@ Inspector** (pretty-printed JSON, UTC/local timestamps, UUIDs, multiline copy,
 and 1-click `=`, `!=` and `is empty` quick filters), use **Columns** to search
 and jump across wide tables, **Copy…** to copy visible rows, and read automatic
 numeric `sum / avg / min / max` aggregates in the sticky footer. The browser
-boots in **Folio** (warm archival paper, printed horizontal rules and deep
-forest-green links, light or warm-charcoal dark), with **Instrument** (Stone,
-Graphite, Fog, Slate, Ink), **Braun**, **Broadsheet**, **Obsidian**,
-**Gallery**, **Lumen** and more in **Preferences**.
+boots in **Signal Teal** (cool slate-white or crisp midnight dark, square
+architectural geometry, and high-contrast teal links), with **Folio**,
+**Instrument** (Stone, Graphite, Fog, Slate, Ink), **Braun**, **Broadsheet**,
+**Obsidian**, **Gallery**, **Lumen**, **Parlor**, **Signal** (fourteen
+palettes) and more in **Preferences**.
 
 Everything is a link. In the database browser the URL carries the whole
 trail — connection, queries, rows, page — so a walk can be pasted into a ticket
@@ -908,7 +906,7 @@ loopback, and `--allowed-host` for reaching it by a name other than
 **An App in a container** is mistri's: its README covers building one.
 
 **Desktop** — a native app (macOS, Windows, Linux) is built with every
-release; its downloads open to the public with the source repository.
+release on [GitHub Releases](https://github.com/rbaljinder/tablewalk/releases/latest).
 macOS is signed and notarized, so it opens normally; Windows is not signed
 yet, so its first open needs an "open anyway" past SmartScreen; `npx tablewalk`
 and the container need no such thing.
@@ -984,6 +982,16 @@ Architecture, in one page ([`docs/architecture.md`](https://github.com/rbaljinde
 ## Apps
 
 An App (pages, commands, policies, jobs, in TypeScript) is [mistri](https://www.npmjs.com/package/@mistriwork/mistri)'s, not this tool's: `npx @mistriwork/mistri --help`. `tablewalk` refuses an App's start and names the command that runs it.
+
+## Stability (1.x)
+
+From `1.0.0` onward, `tablewalk` follows semantic versioning for its public surfaces:
+
+- **CLI flags and exit codes** (`tablewalk --help all`), including one-shot modes (`--query`, `--call`, `--sql-file`, `--batch`, `--check`, `--verify-ddl`, `--lint`, `--diff`, `--export`).
+- **Configuration schema** (`tablewalk.json` connections, `environments`, `views`, `queries`, `pages`, `blocklist`, `redact`, `focus`, `lease`, `sqlDir`, and environment variables).
+- **MCP server surface** (`--mcp` tool names, argument shapes, read/write separation, resource URIs, and structured error codes).
+
+Additive fields, new tools, new diagnostics, and new looks ship in minor releases; breaking removals wait for a major version.
 
 ## License
 

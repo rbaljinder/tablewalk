@@ -63,6 +63,14 @@ export function parseConnectionUrl(url) {
   if (rawDriver === 'sqlite') return { ...EMPTY, driver: 'sqlite', file: parsed.pathname };
   const driver = rawDriver === 'postgresql' ? 'postgres' : DRIVERS.includes(rawDriver) ? rawDriver : 'postgres';
 
+  const safeDecode = (s) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s;
+    }
+  };
+
   return {
     driver,
     host: parsed.hostname,
@@ -70,9 +78,9 @@ export function parseConnectionUrl(url) {
        every Postgres connection is a box nobody reads, and one that has to be
        cleared to mean "whatever the default is". */
     port: parsed.port && Number(parsed.port) !== DEFAULT_PORTS[/** @type {keyof typeof DEFAULT_PORTS} */ (driver)] ? parsed.port : '',
-    database: decodeURIComponent(parsed.pathname.replace(/^\//, '')),
-    user: decodeURIComponent(parsed.username),
-    password: decodeURIComponent(parsed.password),
+    database: safeDecode(parsed.pathname.replace(/^\//, '')),
+    user: safeDecode(parsed.username),
+    password: safeDecode(parsed.password),
     /* Kept whole and handed back unchanged. `?sslmode=require` is not
        decoration — dropping it on a round trip through this form would turn a
        verified connection into a plaintext one, silently. */

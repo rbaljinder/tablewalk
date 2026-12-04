@@ -8,6 +8,7 @@
  */
 import {
   clampLimit,
+  StatementStopped,
   withCancellation,
   attributeAction,
   history,
@@ -21,8 +22,61 @@ import { send, sendResource } from '@mistriwork/engine/server/http/reply.js';
 import type { PostContext } from '@mistriwork/engine/server/http/context.js';
 import type { RecordHooks } from '@mistriwork/engine/server/http/recordWrites.js';
 import { splitSqlStatements } from '../../shared/sqlScript.js';
+import { addSessionEgress, getConnectionRuntimePolicy, getSessionEgress, withRowBudgetLock } from '../mcp/toolkit.js';
 
 const MAX_SCRIPT_STATEMENTS = 50;
+const revertLocks = new Map<string, Promise<void>>();
+
+async function withRevertLock<T>(connection: string, fn: () => Promise<T>): Promise<T> {
+  const prev = revertLocks.get(connection) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.catch(() => {}).then(() => current);
+  revertLocks.set(connection, chained);
+  await prev.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (revertLocks.get(connection) === chained) revertLocks.delete(connection);
+  }
+}
+
+async function runSqlWithTimeout<T>(
+  stop: AbortController,
+  timeoutMs: number | undefined,
+  work: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  if (timeoutMs === undefined) return withCancellation(stop.signal, () => work(stop.signal));
+  const timeoutCtrl = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      timeoutCtrl.abort();
+      reject(new StatementStopped('timeout', timeoutMs));
+    }, timeoutMs);
+    timer.unref();
+  });
+  const combined = AbortSignal.any([stop.signal, timeoutCtrl.signal]);
+  try {
+    const task = withCancellation(combined, () => work(combined));
+    task.catch(() => {});
+    const out = await Promise.race([task, deadline]);
+    if (timeoutCtrl.signal.aborted && !stop.signal.aborted) {
+      throw new StatementStopped('timeout', timeoutMs);
+    }
+    return out;
+  } catch (err) {
+    if (timeoutCtrl.signal.aborted && !stop.signal.aborted) {
+      throw new StatementStopped('timeout', timeoutMs, { cause: err });
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 /** The record writes in the database browser: the connection's `writable` flag and the grant, said in its own words. */
 export const BROWSER_WRITES: RecordHooks = {
@@ -62,50 +116,73 @@ export async function dataWriteRoutes(post: PostContext): Promise<boolean> {
       return true;
     }
 
-    try {
-      /* A read runs as the MCP sql tool's does: stoppable, under the same cap. On SQLite that is a process of its own
-         (sqlite.ts runSql), so a statement that never ends is killed at the cap, or when the browser leaves,
-         instead of blocking every request this server answers. */
-      const stop = new AbortController();
-      const left = () => {
-        if (!res.writableEnded) stop.abort();
-      };
-      res.once('close', left);
-      const result = await withCancellation(stop.signal, () =>
-        adapter.runSql!({
-          text,
-          limit: clampLimit(body.limit),
-          write,
-          /* The same refusal the MCP sql tool makes: tablewalk's own runtime tables (__mistri_*) are not this editor's to read or change. */
-          refuseReserved: true,
-        }),
-      ).finally(() => res.off('close', left));
-      /* A raw write is history too — listed, and marked as what it is: a
-         statement with no general inverse, which undo will not guess at.
-         The MCP `sql` tool never writes; this route was the one place a
-         write could land unrecorded, so the browser's history was missing
-         exactly the writes least easy to reason back from. */
-      if (write) {
-        recordJournalWrite(connection!, {
-          kind: 'sql',
-          ...(who ? { by: who } : {}),
-          summary: summarise('sql', [], text.length > 80 ? `${text.slice(0, 77)}…` : text),
-          revertible: false,
-          reason: 'Raw SQL has no general inverse. Undo what it changed with another statement.',
-          steps: [],
-        });
+    const policy = connection ? getConnectionRuntimePolicy(registry, connection) : undefined;
+    const execute = async () => {
+      let limit = clampLimit(body.limit);
+      if (connection && policy?.maxRows !== undefined) {
+        const already = getSessionEgress(registry, connection);
+        const remaining = policy.maxRows - already;
+        if (remaining <= 0) {
+          send(res, 403, {
+            error: `Session row budget exhausted on "${connection}" (${already}/${policy.maxRows} rows read). Narrow your session or raise "maxRows".`,
+            code: 'limit',
+          });
+          return true;
+        }
+        limit = Math.min(limit, remaining);
       }
-      send(res, 200, result);
-      return true;
-    } catch (err) {
-      /* The database's own message, not ours. "cannot execute DELETE in a
-         read-only transaction" says exactly what happened and why, and any
-         paraphrase would say less. Answered as 200 with `errors` because a
-         statement that does not run is the user's to fix, and the client
-         renders it beside the editor rather than as a failed request. */
-      send(res, 200, { errors: [{ message: (err as Error).message }] });
-      return true;
-    }
+
+      try {
+        /* A read runs as the MCP sql tool's does: stoppable, under the same cap. On SQLite that is a process of its own
+           (sqlite.ts runSql), so a statement that never ends is killed at the cap, or when the browser leaves,
+           instead of blocking every request this server answers. */
+        const stop = new AbortController();
+        const left = () => {
+          if (!res.writableEnded) stop.abort();
+        };
+        res.once('close', left);
+        const result = await runSqlWithTimeout(stop, policy?.timeoutMs, () =>
+          adapter.runSql!({
+            text,
+            limit,
+            write,
+            ...(policy?.timeoutMs !== undefined ? { timeoutMs: policy.timeoutMs } : {}),
+            /* The same refusal the MCP sql tool makes: tablewalk's own runtime tables (__mistri_*) are not this editor's to read or change. */
+            refuseReserved: true,
+          }),
+        ).finally(() => res.off('close', left));
+        if (connection && Array.isArray(result.rows) && result.rows.length > 0) {
+          addSessionEgress(registry, connection, result.rows.length);
+        }
+        /* A raw write is history too — listed, and marked as what it is: a
+           statement with no general inverse, which undo will not guess at.
+           The MCP `sql` tool never writes; this route was the one place a
+           write could land unrecorded, so the browser's history was missing
+           exactly the writes least easy to reason back from. */
+        if (write) {
+          recordJournalWrite(connection!, {
+            kind: 'sql',
+            ...(who ? { by: who } : {}),
+            summary: summarise('sql', [], text.length > 80 ? `${text.slice(0, 77)}…` : text),
+            revertible: false,
+            reason: 'Raw SQL has no general inverse. Undo what it changed with another statement.',
+            steps: [],
+          });
+        }
+        send(res, 200, result);
+        return true;
+      } catch (err) {
+        /* The database's own message, not ours. "cannot execute DELETE in a
+           read-only transaction" says exactly what happened and why, and any
+           paraphrase would say less. Answered as 200 with `errors` because a
+           statement that does not run is the user's to fix, and the client
+           renders it beside the editor rather than as a failed request. */
+        send(res, 200, { errors: [{ message: (err as Error).message }] });
+        return true;
+      }
+    };
+
+    return connection && policy?.maxRows !== undefined ? withRowBudgetLock(registry, connection, execute) : execute();
   }
 
   /**
@@ -140,99 +217,127 @@ export async function dataWriteRoutes(post: PostContext): Promise<boolean> {
       return true;
     }
 
-    const stop = new AbortController();
-    const left = () => {
-      if (!res.writableEnded) stop.abort();
-    };
-    res.once('close', left);
+    const policy = connection ? getConnectionRuntimePolicy(registry, connection) : undefined;
+    const executeScript = async () => {
+      const stop = new AbortController();
+      const left = () => {
+        if (!res.writableEnded) stop.abort();
+      };
+      res.once('close', left);
 
-    const limit = clampLimit(body.limit);
-    const statements: Array<{
-      index: number;
-      sql: string;
-      startLine: number;
-      endLine: number;
-      ok: boolean;
-      ms: number;
-      columns?: string[];
-      rows?: unknown[][];
-      truncated?: boolean;
-      bounded?: boolean;
-      affected?: number;
-      error?: string;
-    }> = [];
-    let stoppedAt: number | undefined;
-    let totalMs = 0;
+      const baseLimit = clampLimit(body.limit);
+      const statements: Array<{
+        index: number;
+        sql: string;
+        startLine: number;
+        endLine: number;
+        ok: boolean;
+        ms: number;
+        columns?: string[];
+        rows?: unknown[][];
+        truncated?: boolean;
+        bounded?: boolean;
+        affected?: number;
+        error?: string;
+      }> = [];
+      let stoppedAt: number | undefined;
+      let totalMs = 0;
 
-    try {
-      for (const stmt of parts) {
-        if (stop.signal.aborted) break;
-        const started = Date.now();
-        try {
-          const result = await withCancellation(stop.signal, () =>
-            adapter.runSql!({
-              text: stmt.text,
-              limit,
-              write,
-              refuseReserved: true,
-            }),
-          );
-          const ms = typeof result.ms === 'number' ? result.ms : Date.now() - started;
-          totalMs += ms;
-          statements.push({
-            index: stmt.index,
-            sql: stmt.text,
-            startLine: stmt.startLine,
-            endLine: stmt.endLine,
-            ok: true,
-            ms,
-            ...(result.columns ? { columns: result.columns } : {}),
-            ...(result.rows ? { rows: result.rows } : {}),
-            ...(result.truncated !== undefined ? { truncated: result.truncated } : {}),
-            ...(result.bounded !== undefined ? { bounded: result.bounded } : {}),
-            ...(result.affected !== undefined ? { affected: result.affected } : {}),
-          });
-        } catch (err) {
-          const ms = Date.now() - started;
-          totalMs += ms;
-          stoppedAt = stmt.index;
-          statements.push({
-            index: stmt.index,
-            sql: stmt.text,
-            startLine: stmt.startLine,
-            endLine: stmt.endLine,
-            ok: false,
-            ms,
-            error: (err as Error).message,
-          });
-          break;
+      try {
+        for (const stmt of parts) {
+          if (stop.signal.aborted) break;
+          const started = Date.now();
+          let stmtLimit = baseLimit;
+          if (connection && policy?.maxRows !== undefined) {
+            const already = getSessionEgress(registry, connection);
+            const remaining = policy.maxRows - already;
+            if (remaining <= 0) {
+              stoppedAt = stmt.index;
+              statements.push({
+                index: stmt.index,
+                sql: stmt.text,
+                startLine: stmt.startLine,
+                endLine: stmt.endLine,
+                ok: false,
+                ms: 0,
+                error: `Session row budget exhausted on "${connection}" (${already}/${policy.maxRows} rows read). Narrow your session or raise "maxRows".`,
+              });
+              break;
+            }
+            stmtLimit = Math.min(stmtLimit, remaining);
+          }
+          try {
+            const result = await runSqlWithTimeout(stop, policy?.timeoutMs, () =>
+              adapter.runSql!({
+                text: stmt.text,
+                limit: stmtLimit,
+                write,
+                ...(policy?.timeoutMs !== undefined ? { timeoutMs: policy.timeoutMs } : {}),
+                refuseReserved: true,
+              }),
+            );
+            const ms = typeof result.ms === 'number' ? result.ms : Date.now() - started;
+            totalMs += ms;
+            if (connection && Array.isArray(result.rows) && result.rows.length > 0) {
+              addSessionEgress(registry, connection, result.rows.length);
+            }
+            statements.push({
+              index: stmt.index,
+              sql: stmt.text,
+              startLine: stmt.startLine,
+              endLine: stmt.endLine,
+              ok: true,
+              ms,
+              ...(result.columns ? { columns: result.columns } : {}),
+              ...(result.rows ? { rows: result.rows } : {}),
+              ...(result.truncated !== undefined ? { truncated: result.truncated } : {}),
+              ...(result.bounded !== undefined ? { bounded: result.bounded } : {}),
+              ...(result.affected !== undefined ? { affected: result.affected } : {}),
+            });
+          } catch (err) {
+            const ms = Date.now() - started;
+            totalMs += ms;
+            stoppedAt = stmt.index;
+            statements.push({
+              index: stmt.index,
+              sql: stmt.text,
+              startLine: stmt.startLine,
+              endLine: stmt.endLine,
+              ok: false,
+              ms,
+              error: (err as Error).message,
+            });
+            break;
+          }
         }
+      } finally {
+        res.off('close', left);
       }
-    } finally {
-      res.off('close', left);
-    }
 
-    const succeeded = statements.filter((s) => s.ok).length;
-    if (write && succeeded > 0) {
-      const lead = parts[0].text.replace(/\s+/g, ' ');
-      const headline = `${succeeded}/${parts.length} statements: ${lead}`;
-      recordJournalWrite(connection!, {
-        kind: 'sql',
-        ...(who ? { by: who } : {}),
-        summary: summarise('sql', [], headline.length > 80 ? `${headline.slice(0, 77)}…` : headline),
-        revertible: false,
-        reason: 'Raw SQL scripts have no general inverse. Undo what they changed with another statement.',
-        steps: [],
+      const succeeded = statements.filter((s) => s.ok).length;
+      if (write && succeeded > 0) {
+        const lead = parts[0].text.replace(/\s+/g, ' ');
+        const headline = `${succeeded}/${parts.length} statements: ${lead}`;
+        recordJournalWrite(connection!, {
+          kind: 'sql',
+          ...(who ? { by: who } : {}),
+          summary: summarise('sql', [], headline.length > 80 ? `${headline.slice(0, 77)}…` : headline),
+          revertible: false,
+          reason: 'Raw SQL scripts have no general inverse. Undo what they changed with another statement.',
+          steps: [],
+        });
+      }
+
+      send(res, 200, {
+        statements,
+        totalMs,
+        totalStatements: parts.length,
+        ...(stoppedAt !== undefined ? { stoppedAt } : {}),
       });
-    }
+      return true;
+    };
 
-    send(res, 200, {
-      statements,
-      totalMs,
-      totalStatements: parts.length,
-      ...(stoppedAt !== undefined ? { stoppedAt } : {}),
-    });
-    return true;
+    return connection && policy?.maxRows !== undefined ? withRowBudgetLock(registry, connection, executeScript) : executeScript();
   }
 
   /**
@@ -260,17 +365,9 @@ export async function dataWriteRoutes(post: PostContext): Promise<boolean> {
       });
       return true;
     }
-    const ordered = history(connection, 50);
-    const next = latestRevertible(ordered);
-    if (body.confirm === true && body.expectedId !== next?.id) {
-      send(res, 409, {
-        reverted: false,
-        outcome: 'not_applied',
-        error: 'The undo history changed. This save can no longer be undone here.',
-      });
-      return true;
-    }
     if (body.confirm !== true) {
+      const ordered = history(connection, 50);
+      const next = latestRevertible(ordered);
       sendResource(res, path, 200, {
         reverted: false,
         writes: ordered
@@ -280,30 +377,42 @@ export async function dataWriteRoutes(post: PostContext): Promise<boolean> {
       });
       return true;
     }
-    if (!next) {
+    return withRevertLock(connection!, async () => {
+      const ordered = history(connection, 50);
+      const next = latestRevertible(ordered);
+      if (body.expectedId !== next?.id) {
+        send(res, 409, {
+          reverted: false,
+          outcome: 'not_applied',
+          error: 'The undo history changed. This save can no longer be undone here.',
+        });
+        return true;
+      }
+      if (!next) {
+        sendResource(res, path, 200, {
+          reverted: false,
+          outcome: 'not_applied',
+          errors: [{ message: 'Nothing in this session can be undone.' }],
+        });
+        return true;
+      }
+      const result = await attributeAction('Undo', () => revert(adapter, next.connection, next));
+      const undone = {
+        undone: { id: next.id, kind: next.kind, summary: next.summary },
+        steps: result.steps,
+      };
+      if (result.reverted) {
+        sendResource(res, path, 200, { ...undone, reverted: true, outcome: result.outcome });
+        return true;
+      }
       sendResource(res, path, 200, {
+        ...undone,
         reverted: false,
-        outcome: 'not_applied',
-        errors: [{ message: 'Nothing in this session can be undone.' }],
+        outcome: result.outcome,
+        errors: result.errors?.map((message) => ({ message })),
       });
       return true;
-    }
-    const result = await attributeAction('Undo', () => revert(adapter, next.connection, next));
-    const undone = {
-      undone: { id: next.id, kind: next.kind, summary: next.summary },
-      steps: result.steps,
-    };
-    if (result.reverted) {
-      sendResource(res, path, 200, { ...undone, reverted: true, outcome: result.outcome });
-      return true;
-    }
-    sendResource(res, path, 200, {
-      ...undone,
-      reverted: false,
-      outcome: result.outcome,
-      errors: result.errors?.map((message) => ({ message })),
     });
-    return true;
   }
 
   return false;

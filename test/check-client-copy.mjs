@@ -68,6 +68,7 @@ const ALLOWED = [
   { file: '*', text: 'SQL', reason: "the language's name" },
   { file: '*', text: 'tablewalk', reason: "the product's name" },
   { file: '*', text: 'tablewalk.json', reason: "the name of the database browser's configuration file" },
+  { file: 'hostLooks.js', text: 'Folio', reason: "a look's proper name, as the picker shows it" },
   { file: 'hostLooks.js', text: 'Blueprint', reason: "a look's proper name, as the picker shows it" },
   { file: 'hostLooks.js', text: 'Console', reason: "a look's proper name, as the picker shows it" },
   { file: 'hostLooks.js', text: 'Obsidian', reason: "a look's proper name, as the picker shows it" },

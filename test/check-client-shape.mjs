@@ -22,8 +22,8 @@
  * name its literal, since no look can reach it. Anything else needs an entry
  * below, with its reason.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { relative } from 'node:path';
 import { treeFiles } from '../scripts/workspace.mjs';
 
 const ROOT = new URL('../', import.meta.url).pathname;

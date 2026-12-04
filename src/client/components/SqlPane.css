@@ -652,6 +652,7 @@
 }
 
 @layer theme {
+  :root[data-host-look] .sql-editor-wrap .sql-input.sql-input-highlighted,
   .sql-editor-wrap .sql-input.sql-input-highlighted {
     background: transparent;
     border: 0;

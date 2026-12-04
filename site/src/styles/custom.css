@@ -1,6 +1,6 @@
-/* Starlight owns layout and interaction. tablewalk dresses it in the browser's own look (Folio): warm archival
-   paper and warm charcoal dark mode, quiet ink actions, and deep forest green for links and focus. Bold comes
-   from type and contrast, not from color. Unlayered, so these win over Starlight's @layer rules. */
+/* Starlight owns layout and interaction. tablewalk dresses it in the browser's own look (Signal Teal): cool slate-white
+   light mode, crisp midnight dark mode, and high-contrast teal for links, focus, and primary actions. Unlayered, so
+   these win over Starlight's @layer rules. */
 
 /* Inter's variable Latin subset (SIL Open Font License beside it in public/fonts), and a fallback cut to its
    measure so the swap moves almost nothing. */
@@ -32,39 +32,39 @@
   line-gap-override: 0%;
 }
 
-/* By night (Starlight's default scheme): Folio's warm charcoal ground and soft sage-mint link accent. */
+/* By night (Starlight's default scheme): Signal Teal's midnight ground and crisp cyan-teal accent. */
 :root {
   --sl-font: Inter, 'Inter Fallback', system-ui, sans-serif;
   --sl-font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
 
-  --sl-color-white: #eceae5;
-  --sl-color-gray-1: #d8d4cc;
-  --sl-color-gray-2: #aca79d;
-  --sl-color-gray-3: #9c978d;
-  --sl-color-gray-4: #716b62;
-  --sl-color-gray-5: #403d38;
-  --sl-color-gray-6: #23211e;
-  --sl-color-gray-7: #191816;
-  --sl-color-black: #141311;
+  --sl-color-white: #f4f6f9;
+  --sl-color-gray-1: #d5dce8;
+  --sl-color-gray-2: #aeb5c4;
+  --sl-color-gray-3: #9098aa;
+  --sl-color-gray-4: #717c94;
+  --sl-color-gray-5: #566075;
+  --sl-color-gray-6: #1c222e;
+  --sl-color-gray-7: #131720;
+  --sl-color-black: #0b0d11;
 
-  --sl-color-accent-low: #172822;
-  --sl-color-accent: #80d0b4;
-  --sl-color-accent-high: #bce7d6;
+  --sl-color-accent-low: #0f3540;
+  --sl-color-accent: #4cc6db;
+  --sl-color-accent-high: #79d6e6;
 
   --sl-color-bg-nav: var(--sl-color-black);
   --sl-color-bg-sidebar: var(--sl-color-black);
   --sl-color-bg-inline-code: var(--sl-color-gray-6);
-  --sl-color-hairline: #2b2926;
-  --sl-color-hairline-light: #36332f;
-  --sl-color-hairline-shade: #0e0d0c;
+  --sl-color-hairline: #262d3c;
+  --sl-color-hairline-light: #343d50;
+  --sl-color-hairline-shade: #07090c;
 
-  --tw-surface: #191816;
-  --tw-line: #2b2926;
-  --tw-ink-strong: #eceae5;
-  --tw-on-strong: #141311;
+  --tw-surface: #131720;
+  --tw-line: #262d3c;
+  --tw-ink-strong: #4cc6db;
+  --tw-on-strong: #0b0d11;
   --tw-shadow: 0 1px 2px rgb(0 0 0 / 0.45), 0 24px 48px -24px rgb(0 0 0 / 0.72);
-  --tw-code-bg: #191816;
-  --tw-code-bar: #23211e;
+  --tw-code-bg: #131720;
+  --tw-code-bar: #1c222e;
 
   --sl-text-h1: 2rem;
   --sl-text-h2: 1.5rem;
@@ -74,36 +74,36 @@
   --sl-line-height-headings: 1.2;
   --sl-sidebar-pad-x: 1.25rem;
 }
-/* By day: Folio's warm archival paper, ink-black actions, and deep forest-green links. */
+/* By day: Signal Teal's cool slate-white ground, crisp dark ink, and deep teal actions and links. */
 :root[data-theme='light'] {
-  --sl-color-white: #1c1a17;
-  --sl-color-gray-1: #2f2c27;
-  --sl-color-gray-2: #4a463f;
-  --sl-color-gray-3: #5d5951;
-  --sl-color-gray-4: #8e887d;
-  --sl-color-gray-5: #d3cfc5;
-  --sl-color-gray-6: #f1efea;
-  --sl-color-gray-7: #f8f7f4;
-  --sl-color-black: #fdfcfa;
+  --sl-color-white: #12151c;
+  --sl-color-gray-1: #232836;
+  --sl-color-gray-2: #3d4454;
+  --sl-color-gray-3: #4c5362;
+  --sl-color-gray-4: #6c7485;
+  --sl-color-gray-5: #8b93a4;
+  --sl-color-gray-6: #eceff3;
+  --sl-color-gray-7: #f6f7f9;
+  --sl-color-black: #ffffff;
 
-  --sl-color-accent-low: #e6f0ec;
-  --sl-color-accent: #1a5d4b;
-  --sl-color-accent-high: #124336;
+  --sl-color-accent-low: #e3f5f8;
+  --sl-color-accent: #0b6f86;
+  --sl-color-accent-high: #074f60;
 
   --sl-color-bg-nav: var(--sl-color-black);
   --sl-color-bg-sidebar: var(--sl-color-black);
   --sl-color-bg-inline-code: var(--sl-color-gray-6);
-  --sl-color-hairline: #e9e6df;
-  --sl-color-hairline-light: #efece6;
-  --sl-color-hairline-shade: #dedad2;
+  --sl-color-hairline: #dfe3ea;
+  --sl-color-hairline-light: #eceff3;
+  --sl-color-hairline-shade: #cfd5e0;
 
-  --tw-surface: #fdfcfa;
-  --tw-line: #e9e6df;
-  --tw-ink-strong: #1c1a17;
-  --tw-on-strong: #fdfcfa;
-  --tw-shadow: 0 1px 2px rgb(40 30 20 / 0.06), 0 24px 48px -24px rgb(40 30 20 / 0.22);
-  --tw-code-bg: #f8f7f4;
-  --tw-code-bar: #f1efea;
+  --tw-surface: #ffffff;
+  --tw-line: #dfe3ea;
+  --tw-ink-strong: #0b6f86;
+  --tw-on-strong: #ffffff;
+  --tw-shadow: 0 1px 2px rgb(16 20 28 / 0.06), 0 24px 48px -24px rgb(16 20 28 / 0.22);
+  --tw-code-bg: #f6f7f9;
+  --tw-code-bar: #eceff3;
 }
 @media (min-width: 50em) {
   :root {

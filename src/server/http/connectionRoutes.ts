@@ -11,6 +11,7 @@ import { untrustedTargetRefusal } from '@mistriwork/engine/server/http/trust.js'
 import { readBounded, readJson, send } from '@mistriwork/engine/server/http/reply.js';
 import type { RequestContext } from '@mistriwork/engine/server/http/context.js';
 import { getConnectionSqlDir } from '../sqlWorkspace.js';
+import { resolveConnectionEnvironment } from '../../shared/environments.js';
 import {
   agentActivity,
   agentTools,
@@ -291,11 +292,19 @@ export async function connectionRoutes(ctx: RequestContext): Promise<boolean> {
     }
 
     let adapter;
+    let resolvedUrl: string | undefined;
     try {
-      const resolved = await resolveConnection(String(body.name ?? '').trim() || 'test', target, { secrets: trusted });
+      const resolved = await resolveConnection(String(body.name ?? '').trim() || 'test', target, {
+        secrets: trusted,
+        environment: registry.environment,
+      });
+      resolvedUrl = resolved.url;
       const testPool = mergePoolPatch(undefined, poolParsed.patch ?? {});
+      const schemas = Array.isArray(body.schemas)
+        ? body.schemas.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        : [];
       adapter = connect(resolved.url, {
-        schemas: Array.isArray(body.schemas) ? (body.schemas as string[]) : [],
+        schemas,
         label: 'test',
         ...(trusted ? {} : { network: UNTRUSTED_NETWORK }),
         ...(testPool && /^postgres(ql)?:\/\//i.test(resolved.url)
@@ -321,7 +330,8 @@ export async function connectionRoutes(ctx: RequestContext): Promise<boolean> {
       });
       return true;
     } catch (err) {
-      send(res, 200, { ok: false, error: scrubSecrets((err as Error).message, target) });
+      const scrubbed = scrubSecrets(scrubSecrets((err as Error).message, target), resolvedUrl ?? '');
+      send(res, 200, { ok: false, error: scrubbed });
       return true;
     } finally {
       await adapter?.close().catch(() => {});
@@ -463,7 +473,9 @@ export async function connectionRoutes(ctx: RequestContext): Promise<boolean> {
     const patch: Record<string, unknown> = {};
     if (typeof body.name === 'string' && body.name.trim()) patch.name = body.name.trim();
     if (typeof body.url === 'string' && body.url.trim()) patch.url = body.url.trim();
-    if (Array.isArray(body.schemas)) patch.schemas = body.schemas as string[];
+    if (Array.isArray(body.schemas)) {
+      patch.schemas = body.schemas.filter((s): s is string => typeof s === 'string' && s.trim().length > 0);
+    }
     const poolParsed = parsePoolTimeouts(body.pool);
     if (poolParsed.error) {
       send(res, 400, { error: poolParsed.error });
@@ -477,18 +489,28 @@ export async function connectionRoutes(ctx: RequestContext): Promise<boolean> {
     const hasDatabase = typeof body.database === 'string';
     const hasEnv = typeof body.env === 'string';
 
-    if (!trusted && (patch.url || patch.schemas || poolChanged)) {
+    if (!trusted) {
       /* A connection the operator wrote into the config is not the network's
-         to redirect: pointing "production" at another host from a browser on
-         another machine changes what every other reader of this server sees.
-         A session connection is the client's own and may be corrected. */
+         to redirect or re-tier (`url`, `schemas`, `pool`, `database`, `env`, or
+         a rename that would alter its resolved environment policy tier).
+         Harmless display renames on a config connection and edits to a session
+         connection remain allowed. */
       const entry = registry.configs().find((c) => c.id === id);
       if (entry && entry.source !== 'session') {
-        send(res, 403, {
-          error:
-            `"${entry.name}" comes from the config file and cannot be pointed elsewhere from here. ` + 'Edit tablewalk.json on the server.',
-        });
-        return true;
+        const meta = getConnectionEnvMeta(registry, id);
+        const renameChangesTier =
+          typeof patch.name === 'string' &&
+          (() => {
+            const before = resolveConnectionEnvironment({ id, name: entry.name, database: meta?.database, env: meta?.env });
+            const after = resolveConnectionEnvironment({ id, name: patch.name as string, database: meta?.database, env: meta?.env });
+            return before.tier !== after.tier || before.env !== after.env;
+          })();
+        if (patch.url || patch.schemas || poolChanged || hasDatabase || hasEnv || renameChangesTier) {
+          send(res, 403, {
+            error: `"${entry.name}" comes from the config file and cannot be modified from here. ` + 'Edit tablewalk.json on the server.',
+          });
+          return true;
+        }
       }
       const why = typeof patch.url === 'string' ? untrustedTargetRefusal(patch.url) : null;
       if (why) {

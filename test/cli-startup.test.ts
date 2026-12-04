@@ -93,11 +93,13 @@ async function served(args: string[]): Promise<string[]> {
    `shared/coverPhotos`, raising `--help` from 36 to 37, `--mcp` from 187 to 193, and serving from 258 to 264; those
    are the engine's modules behind the same host entry point, and the modules each mode must not load still stay out.
    Engine 1.0.0-rc.91 added `shared/cte`, `adapters/postgresCte`, `shared/appMessages`, and `shared/pageEmptyActions`,
-   raising `--mcp` to 197 and serving to 270 while every forbidden mode module still stays out. */
-const HELP_CEILING = 38;
+   raising `--mcp` to 197 and serving to 270 while every forbidden mode module still stays out.
+   Engine 1.0.0 added sharding, cache service, theme parts, and API read fast-path helpers behind `@mistriwork/engine/host`,
+   raising `--mcp` to 207 and serving to 279 while every forbidden mode module still stays out. */
+const HELP_CEILING = 40;
 const VERSION_CEILING = 70;
-const MCP_CEILING = 200;
-const SERVE_CEILING = 272;
+const MCP_CEILING = 210;
+const SERVE_CEILING = 282;
 
 const oneTable = (t: { after(fn: () => void): void }): string => {
   const directory = mkdtempSync(join(tmpdir(), 'tablewalk-startup-db-'));

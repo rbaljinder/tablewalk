@@ -6,7 +6,18 @@
  *   - Strictly confined to the workspace root: rejects absolute paths, `..`, dot-directories, symlinks escaping root,
  *     non-`.sql` extensions, and files over 1 MiB.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { Registry } from '@mistriwork/engine/host';
 import type { SavedQuery } from '@mistriwork/engine/shared/sqlsaved.js';
@@ -134,6 +145,30 @@ export function resolveWorkspaceFile(
   const relCheck = relative(rootReal, candidate);
   if (!relCheck || relCheck.startsWith('..') || relCheck.includes(`..${sep}`)) {
     throw new Error('Path escapes the workspace folder.');
+  }
+
+  // Reject any existing symlink segment (including a dangling symlink at the target) whose target leaves rootReal.
+  let walked = rootReal;
+  for (const part of parts) {
+    walked = join(walked, part);
+    let lst;
+    try {
+      lst = lstatSync(walked);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') break;
+      throw err;
+    }
+    if (lst.isSymbolicLink()) {
+      let targetReal: string;
+      try {
+        targetReal = realpathSync(walked);
+      } catch {
+        throw new Error('Symlink escapes the workspace folder.');
+      }
+      if (targetReal !== rootReal && !targetReal.startsWith(`${rootReal}${sep}`)) {
+        throw new Error('Symlink escapes the workspace folder.');
+      }
+    }
   }
 
   // Verify the nearest existing ancestor's realpath stays inside rootReal so symlinks cannot escape.

@@ -156,8 +156,8 @@ test('a pipelined batch is one flight; statements on a client that does not pipe
       await pipelining.query();
       await Promise.all([serial.query(), serial.query()]);
     });
-    assert.equal(said.get('db-app')?.desc, 'flights=2 max=1');
-    assert.equal(said.get('db-auth')?.desc, 'flights=2 max=1');
+    assert.equal(said.get('db-app')?.desc, 'flights=2 max=1 queries=4 pipelined=2');
+    assert.equal(said.get('db-auth')?.desc, 'flights=2 max=1 queries=2 pipelined=0');
     assert.ok(said.get('db-app')!.dur >= 25, `two flights of 15 ms awaited: ${said.get('db-app')!.dur}`);
   } finally {
     setServerTiming(false);
@@ -189,7 +189,7 @@ test('a checkout that waits for a full pool is recorded as pool wait, and the le
     const wait = said.get('pool-timed-read');
     assert.equal(wait?.desc, 'n=2');
     assert.ok(wait!.dur >= 40, `the second checkout waited for the first lease: ${wait!.dur}`);
-    assert.equal(said.get('db-timed')?.desc, 'flights=2 max=1');
+    assert.equal(said.get('db-timed')?.desc, 'flights=2 max=1 queries=2 pipelined=0');
   } finally {
     setServerTiming(false);
     await connections.close();

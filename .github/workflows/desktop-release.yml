@@ -24,36 +24,74 @@ on:
   workflow_dispatch: {}       # build on demand without cutting a release
 
 jobs:
+  # On a real release tag, wait for CI to pass on this exact commit before spinning up the three OS runners and
+  # publishing installers. A manual workflow_dispatch skips this gate so maintainers can dry-run desktop builds freely.
+  ci-green:
+    if: >-
+      startsWith(github.ref, 'refs/tags/') &&
+      !startsWith(github.ref_name, 'v0.0.') && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+    steps:
+      - name: CI succeeded on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 110); do
+            runs="$(gh api "/repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&per_page=100" \
+              --jq '[.workflow_runs[] | {id, event, status, conclusion}]')"
+            ok="$(echo "$runs" | jq '[.[] | select(.status == "completed" and .conclusion == "success")] | length')"
+            if [ "$ok" -ge 1 ]; then
+              echo "CI passed on ${GITHUB_SHA} ($ok run)"
+              exit 0
+            fi
+            pending="$(echo "$runs" | jq '[.[] | select(.status != "completed")] | length')"
+            if [ "$pending" -eq 0 ] && [ "$attempt" -gt 2 ]; then
+              break
+            fi
+            echo "waiting for CI on ${GITHUB_SHA} ($pending running)"
+            sleep 30
+          done
+          echo "$runs"
+          echo "::error::no successful CI run for ${GITHUB_SHA} — let CI pass on this commit (or re-run it), then re-push the tag" >&2
+          exit 1
+
   build:
-    # The macOS runner bills at 10x and then blocks for the notarisation
+    needs: [ci-green]
+    # The macOS runner bills at 10x and then blocks for the notarization
     # round-trip, so this is the most expensive job in the repo. Trial tags
     # (v0.0.x, or any -rc/-beta) do not need it — they exist to exercise the
     # npm/container pipeline, which release.yml already covers. So skip the
     # whole build for a trial: only a real release tag (v0.1.0 and up) or a
-    # manual dispatch spins up the runners. Signing itself is already proven,
-    # so a trial loses nothing by not rebuilding the desktop apps.
+    # manual dispatch spins up the runners.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (!startsWith(github.ref_name, 'v0.0.') && !contains(github.ref_name, '-'))
-    permissions:
-      contents: write        # create/update the Release and upload installers
+      always() && (
+        github.event_name == 'workflow_dispatch' ||
+        (needs.ci-green.result == 'success' && !startsWith(github.ref_name, 'v0.0.') && !contains(github.ref_name, '-'))
+      )
     strategy:
       fail-fast: false        # a Windows failure should not bin the Mac build
       matrix:
         include:
           - os: macos-latest
             platform: --mac --universal
-            artifacts: 'desktop/release/*.dmg,desktop/release/*.zip'
+            artifacts: |
+              desktop/release/*.dmg
+              desktop/release/*.zip
           - os: windows-latest
             platform: --win
-            artifacts: 'desktop/release/*.exe'
+            artifacts: |
+              desktop/release/*.exe
           - os: ubuntu-latest
             platform: --linux
-            artifacts: 'desktop/release/*.AppImage'
+            artifacts: |
+              desktop/release/*.AppImage
     runs-on: ${{ matrix.os }}
-    # 45, not 30: a first notarisation from a new team can sit in Apple's queue
+    # 45, not 30: a first notarization from a new team can sit in Apple's queue
     # ~25 min (measured on the 0.0.5 trial). This is a ceiling, not a cost — the
-    # job bills for actual runtime, and later notarisations are typically minutes.
+    # job bills for actual runtime, and later notarizations are typically minutes.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -94,6 +132,12 @@ jobs:
           MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
           MAC_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
         run: |
+          if [ -z "$MAC_CSC_LINK" ]; then
+            echo "MAC_CSC_LINK is not set; building macOS unsigned without notarization."
+            echo "MAC_SIGNED=false" >> "$GITHUB_ENV"
+            echo "BUILDER_EXTRA_ARGS=-c.mac.notarize=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
           keychain="$RUNNER_TEMP/signing.keychain-db"
           password="$(openssl rand -base64 32)"
           printf '%s' "$MAC_CSC_LINK" | base64 --decode > "$RUNNER_TEMP/signing.p12"
@@ -105,55 +149,88 @@ jobs:
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           rm -f "$RUNNER_TEMP/signing.p12"
           echo "CSC_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "MAC_SIGNED=true" >> "$GITHUB_ENV"
 
       # `stage.mjs` builds the server, packs it with `npm pack`, and installs the
-      # tarball with its production dependencies (from the registry) into the bundle. Then electron-builder packages
+      # tarball with its production dependencies (from the lockfile) into the bundle. Then electron-builder packages
       # it for this OS. On macOS it signs with the Developer ID cert from
-      # the keychain above and notarises; Windows and Linux have no cert configured, so
-      # nothing is discovered and they ship unsigned.
+      # the keychain above and notarizes when MAC_CSC_LINK is configured; otherwise macOS,
+      # Windows, and Linux ship unsigned.
       - name: Build the installer
         working-directory: desktop
         env:
-          # macOS Developer ID signing + notarisation: electron-builder signs
+          # macOS Developer ID signing + notarization: electron-builder signs
           # from the keychain the step above prepared (CSC_KEYCHAIN), then
-          # notarytool notarises using the APPLE_* credentials. No CSC_LINK:
+          # notarytool notarizes using the APPLE_* credentials. No CSC_LINK:
           # it would send electron-builder back to its own keychain setup.
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          # Windows and Linux stay unsigned: no cert, so nothing to discover.
-          CSC_IDENTITY_AUTO_DISCOVERY: ${{ matrix.os == 'macos-latest' }}
+          # Only auto-discover a signing identity when macOS prepared a signing keychain above.
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ matrix.os == 'macos-latest' && env.MAC_SIGNED == 'true' }}
         run: |
           node scripts/stage.mjs
-          npx electron-builder ${{ matrix.platform }} --publish never
+          npx electron-builder ${{ matrix.platform }} --publish never ${{ env.BUILDER_EXTRA_ARGS }}
 
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-        with:
-          files: ${{ matrix.artifacts }}
-          fail_on_unmatched_files: true
-          # A 0.0.x tag or any `-rc`/`-beta` suffix is a trial, not the real
-          # thing — mark it pre-release so `/releases/latest` (which the site
-          # links to) skips it and resolves to the first full release instead.
-          prerelease: ${{ startsWith(github.ref_name, 'v0.0.') || contains(github.ref_name, '-') }}
-          body: |
-            - **macOS**: signed and notarised — opens normally.
-            - **Windows**: unsigned — SmartScreen → **More info** → **Run anyway**.
-            - **Linux**: `chmod +x` the AppImage and run it.
-
-            Prefer no install at all? `npx tablewalk` and the container image need neither.
-
-      # A trial (a dispatch from a branch) keeps its installers on the run
-      # instead of a release, so signing can be proved without releasing.
-      - name: Keep the trial installers
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+      # Upload built installers from each OS leg. On a tag push, the single `publish` job below downloads them and
+      # creates/updates the GitHub Release once (avoiding concurrent Release-creation races across the three legs).
+      # On a manual dispatch, the artifacts stay on the workflow run for inspection.
+      - name: Upload installers
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-${{ matrix.os }}
-          path: |
-            desktop/release/*.dmg
-            desktop/release/*.zip
-            desktop/release/*.exe
-            desktop/release/*.AppImage
+          path: ${{ matrix.artifacts }}
           if-no-files-found: error
+
+  publish:
+    needs: [build]
+    if: >-
+      startsWith(github.ref, 'refs/tags/') &&
+      !startsWith(github.ref_name, 'v0.0.') && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write        # create/update the Release and upload installers
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+
+      - name: Download built installers
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: desktop-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const ver = process.env.GITHUB_REF_NAME.replace(/^v/, "");
+            const sections = fs.readFileSync("CHANGELOG.md", "utf8").split(/^## /m).slice(1);
+            const hit = sections.find((section) => section.startsWith(`${ver}\n`) || section.startsWith(`${ver}\r\n`) || section.startsWith(`${ver} `));
+            const notes = hit ? hit.slice(hit.indexOf("\n") + 1).trim() : "";
+            const footer = [
+              "### Desktop installers",
+              "- **macOS**: signed and notarized — opens normally.",
+              "- **Windows**: unsigned — SmartScreen → **More info** → **Run anyway**.",
+              "- **Linux**: `chmod +x` the AppImage and run it.",
+              "",
+              "Prefer no install at all? `npx tablewalk` and `ghcr.io/rbaljinder/tablewalk` need neither.",
+            ].join("\n");
+            fs.writeFileSync("release-body.md", notes ? `${notes}\n\n${footer}\n` : `${footer}\n`);
+          '
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          files: |
+            release-assets/*.dmg
+            release-assets/*.zip
+            release-assets/*.exe
+            release-assets/*.AppImage
+          fail_on_unmatched_files: true
+          prerelease: ${{ startsWith(github.ref_name, 'v0.0.') || contains(github.ref_name, '-') }}
+          body_path: release-body.md
