@@ -135,6 +135,7 @@ jobs:
           if [ -z "$MAC_CSC_LINK" ]; then
             echo "MAC_CSC_LINK is not set; building macOS unsigned without notarization."
             echo "MAC_SIGNED=false" >> "$GITHUB_ENV"
+            echo "BUILDER_EXTRA_ARGS=-c.mac.notarize=false" >> "$GITHUB_ENV"
             exit 0
           fi
           keychain="$RUNNER_TEMP/signing.keychain-db"
@@ -157,7 +158,6 @@ jobs:
       # Windows, and Linux ship unsigned.
       - name: Build the installer
         working-directory: desktop
-        shell: bash
         env:
           # macOS Developer ID signing + notarization: electron-builder signs
           # from the keychain the step above prepared (CSC_KEYCHAIN), then
@@ -170,11 +170,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ matrix.os == 'macos-latest' && env.MAC_SIGNED == 'true' }}
         run: |
           node scripts/stage.mjs
-          if [ "${{ matrix.os }}" = "macos-latest" ] && [ "${MAC_SIGNED:-false}" != "true" ]; then
-            npx electron-builder ${{ matrix.platform }} --publish never -c.mac.notarize=false
-          else
-            npx electron-builder ${{ matrix.platform }} --publish never
-          fi
+          npx electron-builder ${{ matrix.platform }} --publish never ${{ env.BUILDER_EXTRA_ARGS }}
 
       # Upload built installers from each OS leg. On a tag push, the single `publish` job below downloads them and
       # creates/updates the GitHub Release once (avoiding concurrent Release-creation races across the three legs).
