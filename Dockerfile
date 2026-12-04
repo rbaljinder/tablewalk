@@ -62,7 +62,10 @@ RUN mkdir /pack /stage \
  && npm pack --pack-destination /pack --silent \
  && cp /src/package.json /src/package-lock.json /stage/ \
  && cd /stage \
- && npm ci --omit=dev --no-audit --no-fund \
+ && npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
+ && node -e 'const fs = require("node:fs"); const p = JSON.parse(fs.readFileSync("package.json", "utf8")); delete p.devDependencies; fs.writeFileSync("package.json", JSON.stringify(p, null, 2));' \
+ && npm prune --omit=dev --no-audit --no-fund \
+ && find node_modules -type d -empty -delete \
  && mkdir node_modules/tablewalk \
  && tar -xzf /pack/tablewalk-*.tgz -C node_modules/tablewalk --strip-components=1
 
@@ -91,10 +94,11 @@ ENV NODE_ENV=production
 #
 #   /config/tablewalk.json          connections and views  (connections.ts)
 #   /config/tablewalk/layouts.json  record layouts         (layouts.ts)
+#   /config/tablewalk/pages.json    saved pages            (layouts.ts)
 #   /config/tablewalk/credentials.json   passwords, if you insist on a file
 #
-# One directory rather than three mount points, because the last two come from
-# XDG_CONFIG_HOME, which both modules honour. The first is passed explicitly by
+# One directory rather than four mount points, because the last three come from
+# XDG_CONFIG_HOME, which both modules honor. The first is passed explicitly by
 # the entrypoint and overridable with TABLEWALK_CONFIG.
 ENV XDG_CONFIG_HOME=/config
 
@@ -114,7 +118,7 @@ COPY docker/entrypoint.sh /usr/local/bin/tablewalk-entrypoint
 # right owner; a bind mount keeps the host's ownership, which is why docs/deploy.md
 # tells you to expect uid 1000. It stays empty in the image — an empty /config
 # with no mount is a tablewalk with nothing to browse, which is the correct
-# behaviour and says so on startup.
+# behavior and says so on startup.
 RUN chmod +x /usr/local/bin/tablewalk-entrypoint \
  && mkdir -p /config/tablewalk \
  && chown -R node:node /config
@@ -123,10 +127,10 @@ USER node
 EXPOSE 4111
 
 # Loopback on purpose: this runs inside the container, and pointing it at the
-# published address would test the port mapping rather than the process. GET
-# endpoints skip the cross-origin guard, so no Host games are needed. /healthz
-# is liveness only (the engine's probes): it answers before any gate and
-# opens no database, so a slow or absent database never kills the container.
+# published address would test the port mapping rather than the process.
+# /healthz is liveness only (the engine's probes): it answers before any Host
+# or Origin gate and opens no database, so a slow or absent database never kills
+# the container.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.TABLEWALK_PORT||process.env.PORT||4111)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 

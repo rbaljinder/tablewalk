@@ -110,6 +110,8 @@ export function initComplete() {
  * @param {(text: string, caret: number) => Array} suggest
  * @param {{ anchor?: 'field' | 'caret', preserveRole?: boolean, split?: (text: string, caret: number) => {word: string, start: number}, onAccept?: (value: string) => void }} [options]
  */
+let nextInstanceId = 0;
+
 export function attachComplete(input, suggest, options = {}) {
   /* The combobox contract: without it a screen reader hears nothing when
      the list opens or the highlight moves. The listbox and options carry
@@ -118,7 +120,7 @@ export function attachComplete(input, suggest, options = {}) {
   if (!options.preserveRole) input.setAttribute('role', 'combobox');
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-expanded', 'false');
-  const own = el('div', { class: 'ac', hidden: true, role: 'listbox' });
+  const own = el('div', { class: 'ac', id: `ac-list-${++nextInstanceId}`, hidden: true, role: 'listbox' });
   input.parentElement.append(own);
 
   const bind = () => {
@@ -130,25 +132,49 @@ export function attachComplete(input, suggest, options = {}) {
     onAccept = options.onAccept ?? null;
   };
 
-  input.addEventListener('input', () => {
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let blurTimer = null;
+  const onInput = () => {
     bind();
     update(input);
-  });
-  input.addEventListener('click', () => {
+  };
+  const onClick = () => {
     bind();
     update(input);
-  });
-  input.addEventListener('blur', () =>
-    setTimeout(() => {
-      bind();
-      close();
-    }, 120),
-  );
-  input.addEventListener('keydown', (e) => {
+  };
+  const onBlur = () => {
+    if (blurTimer) clearTimeout(blurTimer);
+    blurTimer = setTimeout(() => {
+      blurTimer = null;
+      if (bound === input) close();
+    }, 120);
+  };
+  const onKeyDown = (e) => {
     bind();
     onKey(e, input);
-  });
-  return () => own.remove();
+  };
+
+  input.addEventListener('input', onInput);
+  input.addEventListener('click', onClick);
+  input.addEventListener('blur', onBlur);
+  input.addEventListener('keydown', onKeyDown);
+  return () => {
+    if (blurTimer) {
+      clearTimeout(blurTimer);
+      blurTimer = null;
+    }
+    input.removeEventListener('input', onInput);
+    input.removeEventListener('click', onClick);
+    input.removeEventListener('blur', onBlur);
+    input.removeEventListener('keydown', onKeyDown);
+    if (bound === input) {
+      close();
+      box = null;
+      bound = null;
+      onAccept = null;
+    }
+    own.remove();
+  };
 }
 
 function close() {
@@ -413,13 +439,14 @@ function update(input) {
   if (!items.length) return close();
 
   box.replaceChildren();
+  if (!box.id) box.id = `ac-list-${++nextInstanceId}`;
   items.forEach((item, i) => {
     box.append(
       el(
         'div',
         {
           class: `ac-item kind-${item.kind}`,
-          id: `ac-item-${i}`,
+          id: `${box.id}-item-${i}`,
           role: 'option',
           'aria-selected': String(i === index),
           // mousedown, not click: the input's blur fires first on click and would
@@ -435,7 +462,6 @@ function update(input) {
   });
   index = -1;
   box.hidden = false;
-  if (!box.id) box.id = 'ac-list';
   input.setAttribute('aria-expanded', 'true');
   input.setAttribute('aria-controls', box.id);
   input.removeAttribute('aria-activedescendant');
@@ -544,10 +570,12 @@ function extend(next) {
 
 function highlight(next) {
   if (!items.length) return;
+  anchorIndex = -1;
   index = (next + items.length) % items.length;
   [...box.children].forEach((node, i) => {
     node.setAttribute('aria-selected', String(i === index));
     node.classList.toggle('active', i === index);
+    node.classList.remove('picked');
   });
   const activeNode = box.children[index];
   if (activeNode) bound?.setAttribute('aria-activedescendant', activeNode.id);

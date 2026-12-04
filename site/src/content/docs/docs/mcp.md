@@ -9,9 +9,6 @@ description: tablewalk speaks the Model Context Protocol on stdio, giving a codi
 npx tablewalk ./data/app.db --mcp
 ```
 
-<!-- Remove with the next note once the browser-only release is published. -->
-> Until the browser-only release is published, `npx tablewalk@next` is the current build.
-
 ## Connecting an agent
 
 Most clients take a server as a command and its arguments:

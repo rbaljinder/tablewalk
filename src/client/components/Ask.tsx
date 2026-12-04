@@ -64,7 +64,7 @@ export function AskDialog({ initial = '', onRun, onClose }: { initial?: string; 
   useEffect(() => {
     const el = input.current;
     if (!el) return;
-    return attachComplete(el, suggestionsFor, { anchor: 'caret', preserveRole: true });
+    return attachComplete(el, suggestionsFor, { anchor: 'caret', preserveRole: true, onAccept: (value: string) => setDraft(value) });
   }, []);
 
   const appState = state as {

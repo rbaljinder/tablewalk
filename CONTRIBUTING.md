@@ -37,12 +37,12 @@ to be copies, and the copies drifted; now there is one of each. **If a rule
 has to hold on both sides, it lives in `src/shared` and the client imports
 it.** What the client still reads on its own — the filter bar's chip splitter,
 the composer's path walker, the export rewrite — is compared with the server
-by outcome in `test/agreement.test.ts`.
+by outcome in `test/agreement-completer.test.ts`.
 
 ### The query language never becomes SQL text
 
 `parseQuery` produces a `Filter` — a structure — and the adapters turn that into
-a parameterised statement. User input is never concatenated into SQL, anywhere,
+a parameterized statement. User input is never concatenated into SQL, anywhere,
 by anyone. Values are bound; identifiers are quoted by the dialect and checked
 against the introspected catalog first.
 

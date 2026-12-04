@@ -27,7 +27,7 @@ import {
   linkTo,
   listEnrichedConnections,
   READS,
-  sessionEgress,
+  getSessionEgress,
   STATS,
   type Handler,
   ToolError,
@@ -327,6 +327,7 @@ export const definitions = [
       type: 'object',
       properties: {
         connection: { type: 'string' },
+        value: { type: 'string', description: 'Value search only: the value searched for.' },
         tables: {
           type: 'array',
           items: { type: 'object', properties: { id: { type: 'string' }, columns: { type: 'number' }, isView: { type: 'boolean' } } },
@@ -443,7 +444,7 @@ export function connections(registry: Registry): Record<string, unknown> {
       const focused = Boolean(c.focused || policy?.focused);
       const maxRows = c.maxRows ?? policy?.maxRows;
       const timeoutMs = c.timeoutMs ?? policy?.timeoutMs;
-      const rowsRead = sessionEgress.get(c.id) ?? 0;
+      const rowsRead = getSessionEgress(registry, c.id);
       return {
         id: c.id,
         name: c.name,
@@ -599,7 +600,7 @@ export const handlers = {
     }
     if (value) {
       const policy = getConnectionRuntimePolicy(registry, id);
-      const maxMatches = policy?.maxRows !== undefined ? Math.max(0, policy.maxRows - (sessionEgress.get(id) ?? 0)) : undefined;
+      const maxMatches = policy?.maxRows !== undefined ? Math.max(0, policy.maxRows - getSessionEgress(registry, id)) : undefined;
       return findValue(adapter, schema, id, value, maxMatches);
     }
     if (!needle) throw new ToolError('invalid_argument', 'Nothing to look for. Give `name` or `value`.');

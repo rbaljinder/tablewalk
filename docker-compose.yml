@@ -51,9 +51,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo-password}
       #
       # Uncomment if you reach this by any name other than localhost — a
-      # reverse proxy, a hosts-file alias, another machine. Without it the page
-      # loads (GETs are not checked) and then every write and every POST is
-      # refused, because the Host header matches neither loopback nor the bound
+      # reverse proxy, a hosts-file alias, another machine. Without it every
+      # request (reads and writes alike, except /healthz and /readyz) is refused
+      # because the Host header matches neither loopback nor the bound
       # interface. See "Behind a proxy" in docs/deploy.md.
       # TABLEWALK_ALLOWED_HOSTS: tablewalk.internal,tablewalk.example.com
     ports:
@@ -72,6 +72,7 @@ services:
       #
       #   /config/tablewalk.json          connections and views
       #   /config/tablewalk/layouts.json  record layouts
+      #   /config/tablewalk/pages.json    saved pages
       #
       # ./examples is a starting point to copy, not something the image ships.
       # Mounted read-only so the demo cannot dirty a checked-in directory; the

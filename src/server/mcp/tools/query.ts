@@ -23,7 +23,7 @@ import {
   getConnectionRuntimePolicy,
   linkTo,
   READS,
-  sessionEgress,
+  getSessionEgress,
   STATS,
   type Handler,
   ToolError,
@@ -161,7 +161,7 @@ type Name = (typeof definitions)[number]['name'];
 function clampToSessionBudget(registry: Parameters<Handler>[0]['registry'], id: string, rawLimit: unknown): unknown {
   const policy = getConnectionRuntimePolicy(registry, id);
   if (policy?.maxRows === undefined) return rawLimit;
-  const remaining = Math.max(1, policy.maxRows - (sessionEgress.get(id) ?? 0));
+  const remaining = Math.max(1, policy.maxRows - getSessionEgress(registry, id));
   const num = Number(rawLimit);
   return Number.isFinite(num) && num >= 1 ? Math.min(Math.floor(num), remaining) : remaining;
 }

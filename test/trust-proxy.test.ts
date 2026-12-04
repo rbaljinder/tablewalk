@@ -160,10 +160,12 @@ describe('forwardedClient with --trust-proxy', () => {
       '203.0.113.7, nonsense',
       '203.0.113.7:4431, 10.0.0.9',
       '10.0.0.0/8',
-      Array.from({ length: 33 }, () => '203.0.113.7').join(','),
+      Array.from({ length: 33 }, () => '10.0.0.9').join(','),
     ]) {
       assert.equal(via('10.0.0.5', header, list), '10.0.0.5', JSON.stringify(header));
     }
+    // Right-to-left parsing stops at the first untrusted hop without letting spoofed left-side entries collapse clients onto the proxy.
+    assert.equal(via('10.0.0.5', Array.from({ length: 33 }, () => '203.0.113.7').join(','), list), '203.0.113.7');
   });
 
   test('identity trust reads --auth-proxy-from: a forged header is believed only from loopback or a listed identity proxy', () => {

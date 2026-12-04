@@ -66,11 +66,25 @@ writeFileSync(
 copyFileSync(join(ROOT, 'package-lock.json'), join(STAGE, 'package-lock.json'));
 
 console.log('stage: installing the runtime dependencies from the lockfile');
-run('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], STAGE);
-// Unpacked, not installed: an install would resolve the package's ranges again.
+run('npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], STAGE);
+// Drop devDependencies from the staged manifest and prune so npm does not keep optional kit build peers
+// (`vite`, `rolldown`, `lightningcss`, `esbuild`, `tsx`, `react`, `@tiptap/*`) that were promoted by root devDependencies.
+const { devDependencies: _devDeps, ...runtimeManifest } = manifest;
+writeFileSync(
+  join(STAGE, 'package.json'),
+  `${JSON.stringify({ ...runtimeManifest, name: 'tablewalk-server', private: true, type: 'module' }, null, 2)}\n`,
+);
+run('npm', ['prune', '--omit=dev', '--no-audit', '--no-fund'], STAGE);
+for (const scope of readdirSync(join(STAGE, 'node_modules'))) {
+  if (!scope.startsWith('@')) continue;
+  const dir = join(STAGE, 'node_modules', scope);
+  if (readdirSync(dir).length === 0) rmSync(dir, { recursive: true, force: true });
+}
+// Unpacked, not installed: an install would resolve the package's ranges again. Relative paths avoid Windows drive-letter
+// parsing (`C:` as a remote host) and spaces in runner paths when `tar` runs under `cmd.exe`.
 const own = join(STAGE, 'node_modules', 'tablewalk');
 mkdirSync(own, { recursive: true });
-run('tar', ['-xzf', join(packed, tarball), '-C', own, '--strip-components=1'], STAGE);
+run('tar', ['-xzf', `../packed/${tarball}`, '-C', 'node_modules/tablewalk', '--strip-components=1'], STAGE);
 for (const map of globSync('node_modules/**/*.map', { cwd: STAGE })) rmSync(join(STAGE, map), { force: true });
 rmSync(packed, { recursive: true, force: true });
 

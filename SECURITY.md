@@ -1,5 +1,14 @@
 # Security
 
+## Supported versions
+
+Security fixes are backported to the active `1.x` release line.
+
+| Version | Supported |
+| --- | --- |
+| `1.x` | Yes |
+| `< 1.0` / pre-releases | No — upgrade to the latest `1.x` |
+
 ## Reporting
 
 tablewalk opens databases. If you find a way for it to read, write or reach

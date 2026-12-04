@@ -40,7 +40,7 @@ the zoom-aware ruler; `oxlint` catches a name used and never imported.
 ## Facts that are written in more than one place — keep them in sync
 
 Each lives in the code **and** in prose (`README.md`, the `USAGE` string in
-`src/server/cli.ts`). `test/prose.test.ts` enforces the tool count and names,
+`src/server/cli/usage.ts`). `test/prose.test.ts` enforces the tool count and names,
 the read/write split, USAGE against the README flag list, and the dialect
 keywords on every `npm test`.
 

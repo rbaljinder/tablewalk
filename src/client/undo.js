@@ -39,7 +39,7 @@ import { advanceRecordSource } from '@mistriwork/kit/client/recordSource.js';
 import { createHistoryQuarantine, historyToken, historyTokenAvailable, quarantineHistory } from '@mistriwork/kit/client/historyToken.js';
 import { say } from './copy/shell/undo.js';
 import { canUseDatabaseTools } from '@mistriwork/kit/client/connectionScope.js';
-import { addHostListener } from '@mistriwork/kit/client/shellHost.js';
+import { addHostListener, shellQuery } from '@mistriwork/kit/client/shellHost.js';
 
 /* What the server last told us there was to undo. Held so the menu can name
    it without a request per repaint — the menu's detail is a function and is
@@ -237,7 +237,8 @@ export function initUndo() {
     document,
     'keydown',
     (e) => {
-      if (e.key !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey) return;
+      if (e.key !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+      if (shellQuery('[role="dialog"], dialog[open]')) return;
       const tag = document.activeElement?.tagName;
       if (
         tag === 'INPUT' ||

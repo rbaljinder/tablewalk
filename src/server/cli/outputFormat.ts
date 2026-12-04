@@ -235,12 +235,13 @@ function toTabular(toolName: string, payload: Record<string, unknown>): TabularV
   if (toolName === 'record') {
     if (Array.isArray(payload.records)) {
       const rows = (payload.records as Array<Record<string, unknown>>)
-        .filter((r) => r.record && typeof r.record === 'object')
-        .map((r) => r.record as Record<string, unknown>);
+        .map((r) => (r.row && typeof r.row === 'object' ? r.row : r.record))
+        .filter((row): row is Record<string, unknown> => Boolean(row && typeof row === 'object' && !Array.isArray(row)));
       return { columns: columnsFromRows(undefined, rows), rows };
     }
-    if (payload.record && typeof payload.record === 'object' && !Array.isArray(payload.record)) {
-      const entries = Object.entries(payload.record as Record<string, unknown>).map(([column, value]) => ({ column, value }));
+    const single = payload.row && typeof payload.row === 'object' ? payload.row : payload.record;
+    if (single && typeof single === 'object' && !Array.isArray(single)) {
+      const entries = Object.entries(single as Record<string, unknown>).map(([column, value]) => ({ column, value }));
       return { columns: ['column', 'value'], rows: entries };
     }
   }

@@ -70,10 +70,14 @@ export function stripCommonRoot(entries) {
  * Merge imported `.sql` files into the browser workspace for `scopeKey`.
  * @param {string} scopeKey
  * @param {Array<{ path: string, content: string }>} entries
+ * @param {{ stripRoot?: boolean }} [options]
  * @returns {{ files: BrowserSqlFile[], added: number, skipped: number }}
  */
-export function importSqlFiles(scopeKey, entries) {
-  const normalized = stripCommonRoot(entries);
+export function importSqlFiles(scopeKey, entries, options) {
+  const normalized =
+    options?.stripRoot === false
+      ? entries.map((e) => ({ path: normalizeRelPath(e.path), content: String(e.content ?? '') })).filter((e) => e.path)
+      : stripCommonRoot(entries);
   const existing = new Map(importedFilesFor(scopeKey).map((f) => [f.path, f]));
   const now = new Date().toISOString();
   let totalBytes = [...existing.values()].reduce((acc, f) => acc + f.content.length, 0);
@@ -109,7 +113,7 @@ export function importSqlFiles(scopeKey, entries) {
 export function upsertImportedFile(scopeKey, relPath, content) {
   const path = normalizeRelPath(relPath);
   if (!path) return importedFilesFor(scopeKey);
-  return importSqlFiles(scopeKey, [{ path, content }]).files;
+  return importSqlFiles(scopeKey, [{ path, content }], { stripRoot: false }).files;
 }
 
 /** @param {string} scopeKey @param {string} relPath @returns {BrowserSqlFile[]} */

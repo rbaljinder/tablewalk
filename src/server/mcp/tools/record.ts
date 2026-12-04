@@ -16,7 +16,18 @@ import {
   type Filter,
   type DatabaseSchema,
 } from '@mistriwork/engine/host';
-import { COUNT_LIMIT, COUNT_LIMIT_WORDS as bound, ENV_ARG, linkTo, READS, STATS, type Handler, ToolError } from '../toolkit.js';
+import {
+  COUNT_LIMIT,
+  COUNT_LIMIT_WORDS as bound,
+  ENV_ARG,
+  getConnectionRuntimePolicy,
+  getSessionEgress,
+  linkTo,
+  READS,
+  STATS,
+  type Handler,
+  ToolError,
+} from '../toolkit.js';
 
 export const definitions = [
   {
@@ -69,8 +80,14 @@ export const definitions = [
                 description: 'Present when the count reached its bound: `count` is the bound, and more rows point here.',
               },
               query: { type: 'string', description: 'Feed back to `query` verbatim to see the rows behind the count.' },
+              rows: { type: 'array', items: { type: 'object' }, description: 'Inlined child rows when `expand` is requested.' },
             },
           },
+        },
+        records: {
+          type: 'array',
+          description: 'Returned when `keys` was passed: one record answer per requested key, in order.',
+          items: { type: 'object' },
         },
         link: { type: 'string', description: 'Open this record in the tablewalk UI.' },
         stats: STATS,
@@ -82,7 +99,7 @@ export const definitions = [
 type Name = (typeof definitions)[number]['name'];
 
 export const handlers = {
-  record: async ({ args, adapter, schema, id }) => {
+  record: async ({ registry, args, adapter, schema, id }) => {
     const table = tableNamed(schema, String(args.table ?? ''));
     if (!table)
       throw new ToolError(
@@ -112,8 +129,11 @@ export const handlers = {
       }
     }
 
+    const policy = getConnectionRuntimePolicy(registry, id);
+    const budget = policy?.maxRows !== undefined ? { remaining: Math.max(0, policy.maxRows - getSessionEgress(registry, id)) } : undefined;
+
     const records = [];
-    for (const key of keys) records.push(await recordAnswer(adapter, schema, id, table, key, expand));
+    for (const key of keys) records.push(await recordAnswer(adapter, schema, id, table, key, expand, budget));
 
     /* One key keeps the shape every earlier caller learned; several arrive
        as `records`, in the order the keys came. */
@@ -135,6 +155,7 @@ async function recordAnswer(
   table: NonNullable<ReturnType<typeof findTable>>,
   key: Record<string, string | number>,
   expand: number,
+  budget?: { remaining: number },
 ): Promise<Record<string, unknown>> {
   const filter: Filter = {
     groups: [Object.entries(key).map(([column, value]) => ({ column, op: '=' as const, value }))],
@@ -142,6 +163,7 @@ async function recordAnswer(
   const { result: found } = await readRecords(adapter, schema, { table: table.id, filter, limit: 1, offset: 0 });
   const row = found.rows[0] as Record<string, unknown> | undefined;
   if (!row) return { key, found: false };
+  if (budget) budget.remaining = Math.max(0, budget.remaining - 1);
 
   let label: unknown;
   const path = labelPath(schema, table);
@@ -190,14 +212,16 @@ async function recordAnswer(
         query:
           count > 0 ? `${fk.from.table} ${conditions.map((c) => `${c.column} = ${quoteValue(String(c.value))}`).join(' and ')}` : undefined,
       };
-      if (expand > 0 && count > 0) {
+      const expandCap = budget ? Math.min(expand, budget.remaining) : expand;
+      if (expandCap > 0 && count > 0) {
         const { result: children } = await readRecords(adapter, schema, {
           table: fk.from.table,
           filter: { groups: [conditions] },
-          limit: expand,
+          limit: expandCap,
           offset: 0,
         });
         entry.rows = children.rows;
+        if (budget) budget.remaining = Math.max(0, budget.remaining - children.rows.length);
       }
       pointedAtBy.push(entry);
     } catch {

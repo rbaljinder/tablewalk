@@ -5,8 +5,8 @@
  * here: the same server runs, serving the same client, and this process opens
  * a window pointed at it. That is the whole reason Electron was chosen over
  * Tauri for this codebase — see docs/deploy.md — because the one hard requirement
- * is a real Node 24 runtime for `node:sqlite`, and Electron 43 *is* Node
- * 24.18. Tauri would have meant shipping a separate ~110 MB node binary per
+ * is a real Node 24 runtime for `node:sqlite`, and Electron 43 *is* Node 24.
+ * Tauri would have meant shipping a separate ~110 MB node binary per
  * platform to get the same thing.
  *
  * Three things this file has to get right, all of them about process
@@ -27,7 +27,6 @@ const { spawn } = require('node:child_process');
 const { createServer } = require('node:net');
 const { existsSync, readFileSync, writeFileSync, mkdirSync } = require('node:fs');
 const { join, dirname, resolve } = require('node:path');
-const { homedir } = require('node:os');
 const { createServerLifecycle, isAllowedExternal } = require('./lifecycle.js');
 
 /**
@@ -110,7 +109,9 @@ async function chooseDatabase() {
     title: 'Open a database',
     properties: ['openFile'],
     filters: [
+      { name: 'Databases & exports', extensions: ['db', 'sqlite', 'sqlite3', 'sql', 'csv', 'tsv', 'ndjson', 'jsonl'] },
       { name: 'SQLite', extensions: ['db', 'sqlite', 'sqlite3'] },
+      { name: 'SQL & flat exports', extensions: ['sql', 'csv', 'tsv', 'ndjson', 'jsonl'] },
       { name: 'All files', extensions: ['*'] },
     ],
   });

@@ -52,7 +52,7 @@ test('a writable connection gets the store once, and the same command again chan
   const first = run('journal', '--config', given);
   assert.equal(first.status, 0, first.stderr);
   assert.match(first.stdout, /shop: Undo journal made/);
-  assert.deepEqual(reserved(file), ['__mistri_undo_entry', '__mistri_undo_meta']);
+  assert.deepEqual(reserved(file), ['__mistri_undo_entry']);
   const again = run('journal', '--config', given);
   assert.equal(again.status, 0, again.stderr);
   assert.match(again.stdout, /shop: Undo journal already in place/);

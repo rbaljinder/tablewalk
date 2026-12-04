@@ -479,7 +479,9 @@ export async function readResource(registry: Registry, shelf: Shelf, params: Rec
         });
       }
       const saved = (await shelf.savedPages?.(connId)) ?? {};
-      const savedPage = saved[pageId] as { name?: string; base?: string; sections?: readonly Record<string, unknown>[] } | undefined;
+      const savedPage = Object.hasOwn(saved, pageId)
+        ? (saved[pageId] as { name?: string; base?: string; sections?: readonly Record<string, unknown>[] } | undefined)
+        : undefined;
       if (savedPage && typeof savedPage === 'object') {
         return answer({
           result: { contents: [{ uri, mimeType: 'text/markdown', text: pageBrief({ id: pageId, ...savedPage }, 'browser') }] },

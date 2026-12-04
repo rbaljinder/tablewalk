@@ -265,8 +265,9 @@ export function applyBlocklist(
   introspected: DatabaseSchema,
   name: string,
   rules: BlocklistRules,
+  options?: { fenceSql?: boolean },
 ): { adapter: Adapter; schema: DatabaseSchema } {
-  if (!hasBlocklistRules(rules)) return { adapter, schema: introspected };
+  if (!hasBlocklistRules(rules) && !options?.fenceSql) return { adapter, schema: introspected };
 
   const refused = (what: string) =>
     new Refusal(

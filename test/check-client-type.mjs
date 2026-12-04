@@ -16,8 +16,8 @@
  * (a custom property named `--type-…`) holding pixels is held to the same.
  * Density is not type: it zooms the whole room and needs nothing here.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { relative } from 'node:path';
 import { treeFiles } from '../scripts/workspace.mjs';
 
 const ROOT = new URL('../', import.meta.url).pathname;

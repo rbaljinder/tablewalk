@@ -9,9 +9,6 @@ tablewalk is one command that serves a database browser on your own machine.
 npx tablewalk ./data/app.db
 ```
 
-<!-- Remove with the next note once the browser-only release is published. -->
-> Until the browser-only release is published, `npx tablewalk@next` is the current build.
-
 It needs Node.js 24.22.1 or newer, and there is no build step. The server prints the address it listens on, `http://localhost:4111` by default, bound to `127.0.0.1` so nothing beyond your machine can reach it.
 
 ## What you can open
@@ -49,7 +46,7 @@ From here:
 - Press `⌘K` to jump to any table, page, sibling environment or recent query.
 - Press `?` for the query language, with examples that run against your own tables.
 - Press `⌘⇧↵` (or click **SQL**) to open the syntax-highlighted SQL workbench with schema-aware autocomplete, `.sql` folder workspaces, inline `:param` inputs, and execution plans.
-- Choose **Preferences** in the `···` menu for the look: **Folio** (warm archival paper and deep forest-green links) by default, with **Instrument** (Stone, Graphite, Fog, Slate, Ink), **Braun**, **Broadsheet**, **Obsidian**, **Gallery**, **Lumen** and more, light or dark.
+- Choose **Preferences** in the `···` menu for the look: **Signal Teal** (cool slate-white or midnight dark with crisp teal links) by default, with **Folio**, **Instrument** (Stone, Graphite, Fog, Slate, Ink), **Braun**, **Broadsheet**, **Obsidian**, **Gallery**, **Lumen**, **Parlor**, **Signal** and more, light or dark.
 - Choose **Take the tour** in the `···` menu for a short walk through the screen.
 
 ## Next

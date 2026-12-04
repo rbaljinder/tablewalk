@@ -1,119 +1,128 @@
-/* The database browser's own look: Folio — "The data typeset: a printed table on quiet paper, one face, one green ink."
+/* The database browser's own look: Signal Teal — "Crisp slate surfaces, square instrument geometry, and clear teal links."
 
-   A result is set the way a well-made book sets a table: no vertical rules and no boxes, a rule in the ink above the
-   heads and one closing the last row (the design system's own "a table is its rows under a rule in the ink", carried
-   to both ends), hairlines between rows so a wide row still reads across. One face does all the work, Inter, with
-   tabular figures so numbers align without a monospace; the code face is kept for what is code (the query, SQL, a
-   table's DDL). Hierarchy is ink and weight, not colour or containers: names at 600 in the ink, labels in a quieter
-   ink, types and counts quieter still. A record reads as a typeset sheet of particulars, each label set flush right
-   against its value. The paper is a barely warm white and the one colour is tablewalk's green, deepened to an ink and
-   spent only on what you can follow: a reference, focus, a selected tab's rule, and SQL keywords. The filled action,
-   Run, is printed in the ink itself. Dark is the same page under a lamp: warm charcoal, never blue.
+   Cool slate-white chrome paired with crisp midnight dark mode, 0px/2px square architectural corners, tracked uppercase
+   section labels with true-case database identifiers, a 2px teal left rail on active navigation and related tables, a dot-matrix entity
+   diagram canvas, and high-contrast teal (`#0b6f86` light / `#4cc6db` & `#79d6e6` dark) for clickable foreign keys,
+   primary actions, and focus rings. Inter handles chrome and tabular data so cold first paint fetches only Inter,
+   keeping monospace for code (SQL, queries, and DDL).
 
    Why it is a sheet here and not the kit's: the kit owns the tokens every product shares, and has no default host look;
    "default" always means those. This is the browser's own look over them, written as rules for the root with no host
    look worn and no kit look picked (`:root:not([data-host-look], [data-visual-theme])`), so it is in the page's first
-   stylesheet and paints with the first load, with no extra request. Instrument (Graphite, Stone, Fog, Slate, Ink),
-   Obsidian, Braun, Broadsheet, Blueprint and Console remain selectable host looks (hostLooks.js), fetched only when worn. */
+   stylesheet and paints with the first load, with no extra request. Folio, Instrument (Graphite, Stone, Fog, Slate,
+   Ink), Obsidian, Braun, Broadsheet, Blueprint and Console remain selectable host looks (hostLooks.js), fetched only
+   when worn, alongside Mistri's built-in Signal (with all fourteen palettes) and the other shared kit looks. */
 @import './refined-base.css';
 
 @layer theme {
-  /* Colour, light and dark each, every pair checked: text, NULL and type ink, key and reference ink on every ground
-     they sit on at 4.5:1; a field's edge and the focus ring at 3:1. `html:root` outranks the kit's own `:root` tokens,
-     whichever sheet came first. */
+  /* Colour, light and dark each, matching Mistri Signal + Teal tokens (every text and link pair >= 4.5:1; field edges
+     and focus rings >= 3:1). `html:root` outranks the kit's own `:root` tokens, whichever sheet came first. */
   html:root:not([data-host-look], [data-visual-theme]) {
-    --ground: #f8f7f4;
-    --surface: #fdfcfa;
-    --raised: #f1efea;
-    --line: #e9e6df;
-    --line-strong: #d3cfc5;
-    --line-control: #8e887d;
-    --ink: #1c1a17;
-    --ink-muted: #5d5951;
-    --ink-subtle: #6e695f;
-    /* The fill is the ink: Run, Apply, Done print in it. The green is the accent's ink, the link and the ring. */
-    --accent: #1c1a17;
-    --accent-ink: #1a5d4b;
-    --on-accent: #fdfcfa;
-    --accent-soft: #1e6a5512;
-    --link: #1a5d4b;
-    --focus: #2b8a6e;
-    --status-good: #2a7a4a;
-    --status-warning: #98570c;
-    --status-critical: #ad3a2d;
-    --status-info: #5b4ea6;
+    --ground: #f6f7f9;
+    --surface: #ffffff;
+    --field-fill: #ffffff;
+    --raised: #eceff3;
+    --line: #dfe3ea;
+    --line-strong: #8b93a4;
+    --line-control: #6c7485;
+    --ink: #12151c;
+    --ink-muted: #4c5362;
+    --ink-subtle: #5c6475;
+    --accent: #0b6f86;
+    --accent-ink: #0b6f86;
+    --on-accent: #ffffff;
+    --accent-soft: #e3f5f8;
+    --link: #0b6f86;
+    --focus: #3c90a4;
+    --status-good: #137a46;
+    --status-warning: #8f5900;
+    --status-critical: #c42b38;
+    --status-info: #0b6d8a;
     --figures: var(--face-ui);
-    --row-hover: #f5f3ef;
-    --pop-line: #dedad2;
-    --rule: var(--ink);
-    --shadow-pop: 0 1px 2px rgb(40 30 20 / 0.05), 0 10px 28px rgb(40 30 20 / 0.09);
-    --shadow-panel: 0 1px 2px rgb(40 30 20 / 0.05), 0 14px 36px rgb(40 30 20 / 0.11);
-    --shadow-modal: 0 2px 6px rgb(40 30 20 / 0.07), 0 24px 64px rgb(40 30 20 / 0.16);
-    --scrim: rgb(28 26 23 / 0.28);
+    --row-hover: #f3f5f8;
+    --pop-line: #cfd5e0;
+    --rule: var(--line);
+    --radius: 0px;
+    --shadow-pop: 0 1px 2px rgb(16 20 28 / 0.06), 0 8px 24px rgb(16 20 28 / 0.1);
+    --shadow-panel: 0 1px 2px rgb(16 20 28 / 0.06), 0 12px 32px rgb(16 20 28 / 0.12);
+    --shadow-modal: 0 2px 6px rgb(16 20 28 / 0.08), 0 24px 64px rgb(16 20 28 / 0.18);
+    --scrim: rgb(16 20 28 / 0.32);
   }
   @media (prefers-color-scheme: dark) {
     html:root:not([data-host-look], [data-visual-theme]):not([data-theme='light']) {
-      --ground: #141311;
-      --surface: #191816;
-      --raised: #23211e;
-      --line: #2b2926;
-      --line-strong: #403d38;
-      --line-control: #716b62;
-      --ink: #eceae5;
-      --ink-muted: #aca79d;
-      --ink-subtle: #9c978d;
-      --accent: #eceae5;
-      --accent-ink: #80d0b4;
-      --on-accent: #141311;
-      --accent-soft: #6cc3a51c;
-      --link: #80d0b4;
-      --focus: #6cc3a5;
-      --status-good: #6cc58e;
-      --status-warning: #e0a861;
-      --status-critical: #ee8a7c;
-      --status-info: #b8a8f0;
-      --row-hover: #1f1d1b;
-      --pop-line: #36332f;
-      --rule: #8f8a80;
-      --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.3), 0 10px 28px rgb(0 0 0 / 0.5);
-      --shadow-panel: 0 0 0 1px rgb(0 0 0 / 0.3), 0 14px 36px rgb(0 0 0 / 0.55);
-      --shadow-modal: 0 0 0 1px rgb(0 0 0 / 0.35), 0 28px 72px rgb(0 0 0 / 0.6);
-      --scrim: rgb(0 0 0 / 0.55);
+      --ground: #0b0d11;
+      --surface: #131720;
+      --field-fill: #131720;
+      --raised: #1c222e;
+      --line: #262d3c;
+      --line-strong: #566075;
+      --line-control: #717c94;
+      --ink: #f4f6f9;
+      --ink-muted: #aeb5c4;
+      --ink-subtle: #9098aa;
+      --accent: #4cc6db;
+      --accent-ink: #79d6e6;
+      --on-accent: #0b0d11;
+      --accent-soft: #0f3540;
+      --link: #79d6e6;
+      --focus: #2a8a9c;
+      --status-good: #5ce09b;
+      --status-warning: #f4bc54;
+      --status-critical: #ff8a8a;
+      --status-info: #5ad0e6;
+      --row-hover: #171c26;
+      --pop-line: #343d50;
+      --rule: var(--line);
+      --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.55);
+      --shadow-panel: 0 0 0 1px rgb(0 0 0 / 0.35), 0 14px 36px rgb(0 0 0 / 0.6);
+      --shadow-modal: 0 0 0 1px rgb(0 0 0 / 0.4), 0 28px 72px rgb(0 0 0 / 0.68);
+      --scrim: rgb(0 0 0 / 0.6);
     }
   }
   html:root:not([data-host-look], [data-visual-theme])[data-theme='dark'] {
-    --ground: #141311;
-    --surface: #191816;
-    --raised: #23211e;
-    --line: #2b2926;
-    --line-strong: #403d38;
-    --line-control: #716b62;
-    --ink: #eceae5;
-    --ink-muted: #aca79d;
-    --ink-subtle: #9c978d;
-    --accent: #eceae5;
-    --accent-ink: #80d0b4;
-    --on-accent: #141311;
-    --accent-soft: #6cc3a51c;
-    --link: #80d0b4;
-    --focus: #6cc3a5;
-    --status-good: #6cc58e;
-    --status-warning: #e0a861;
-    --status-critical: #ee8a7c;
-    --status-info: #b8a8f0;
-    --row-hover: #1f1d1b;
-    --pop-line: #36332f;
-    --rule: #8f8a80;
-    --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.3), 0 10px 28px rgb(0 0 0 / 0.5);
-    --shadow-panel: 0 0 0 1px rgb(0 0 0 / 0.3), 0 14px 36px rgb(0 0 0 / 0.55);
-    --shadow-modal: 0 0 0 1px rgb(0 0 0 / 0.35), 0 28px 72px rgb(0 0 0 / 0.6);
-    --scrim: rgb(0 0 0 / 0.55);
+    --ground: #0b0d11;
+    --surface: #131720;
+    --field-fill: #131720;
+    --raised: #1c222e;
+    --line: #262d3c;
+    --line-strong: #566075;
+    --line-control: #717c94;
+    --ink: #f4f6f9;
+    --ink-muted: #aeb5c4;
+    --ink-subtle: #9098aa;
+    --accent: #4cc6db;
+    --accent-ink: #79d6e6;
+    --on-accent: #0b0d11;
+    --accent-soft: #0f3540;
+    --link: #79d6e6;
+    --focus: #2a8a9c;
+    --status-good: #5ce09b;
+    --status-warning: #f4bc54;
+    --status-critical: #ff8a8a;
+    --status-info: #5ad0e6;
+    --row-hover: #171c26;
+    --pop-line: #343d50;
+    --rule: var(--line);
+    --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.55);
+    --shadow-panel: 0 0 0 1px rgb(0 0 0 / 0.35), 0 14px 36px rgb(0 0 0 / 0.6);
+    --shadow-modal: 0 0 0 1px rgb(0 0 0 / 0.4), 0 28px 72px rgb(0 0 0 / 0.68);
+    --scrim: rgb(0 0 0 / 0.6);
   }
 
   html:root:not([data-host-look], [data-visual-theme]) {
-    /* ---------- one sheet of paper ---------- */
+    /* ---------- crisp square Signal geometry ---------- */
 
-    & .topbar,
+    & body {
+      --radius-item: 0px;
+      --radius-pop: 2px;
+      --radius-panel: 2px;
+      --radius-dialog: 2px;
+    }
+
+    & .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+    }
     & .sidebar,
     & .crumbs-host {
       background: var(--ground);
@@ -122,50 +131,48 @@
       background: var(--surface);
     }
     & #query {
-      background: var(--surface);
+      background: var(--field-fill);
+      border-color: var(--line-control);
     }
     & #table-list button[aria-current='true'] {
-      background: var(--raised);
+      background: var(--surface);
       color: var(--ink);
       font-weight: 600;
+      box-shadow: inset 2px 0 0 var(--accent);
     }
     & #table-list button[aria-current='true'] .rows {
       color: var(--ink-muted);
     }
     & .tab[aria-selected='true'] {
-      border-bottom-color: var(--accent-ink);
+      border-bottom-color: var(--accent);
       font-weight: 600;
     }
-    & .result-head .result-title {
-      font-size: var(--text-xl);
-      letter-spacing: -0.016em;
-    }
 
-    /* ---------- the table, typeset ---------- */
+    /* ---------- the grid ---------- */
 
-    & .table-wrap > table {
-      border-top: 1.5px solid var(--rule);
+    & .grid-inset .table-wrap {
+      border-top: 1px solid var(--line);
     }
-    & th {
-      background: var(--surface);
-      border-bottom: 1px solid var(--rule);
+    & body th {
+      background: var(--raised);
+      border-bottom: 1px solid var(--line);
+      color: var(--ink-muted);
+      font-size: var(--text-xs);
+      font-weight: 600;
+    }
+    & body th.sorted {
       color: var(--ink);
-      font-weight: 600;
-    }
-    & th.sorted {
-      border-bottom-color: var(--rule);
+      border-bottom-color: var(--accent);
     }
     & td {
       border-bottom: 1px solid var(--line);
     }
-    & tbody tr:last-child > td {
-      border-bottom: 1.5px solid var(--rule);
-    }
-    & .detail-row > td {
-      border-bottom: 1px solid var(--line);
-    }
     & td.reflink {
       color: var(--link);
+    }
+    & td.bool .yes,
+    & .field dd.bool .yes {
+      color: var(--accent-ink);
     }
     & td.null,
     & .field dd.null {
@@ -175,68 +182,98 @@
       color: var(--ink-subtle);
     }
     & th :is(.fk, .th-arrow) {
-      color: var(--ink-subtle);
+      color: var(--accent-ink);
     }
 
-    /* ---------- a record: a sheet of particulars ---------- */
+    /* ---------- a record ---------- */
 
-    & .field dt {
-      text-align: right;
-      color: var(--ink-muted);
+    & body .panel > .record-heading {
+      font-size: var(--text-md);
+      letter-spacing: -0.012em;
     }
-    & .field dd {
-      color: var(--ink);
+    & body .related-head > .related-title,
+    & body .panel > .related-title,
+    & body .record-child-head .record-child-title {
+      font-size: var(--text-xs);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
     }
-    & .panel > .record-heading {
-      font-size: calc(17px * var(--type-k)); /* off-scale: the sheet's title, a step between --text-lg and --text-xl */
-      letter-spacing: -0.014em;
+    & .field {
+      border-bottom: 1px solid var(--line);
+    }
+    & .fields > .field:last-child {
+      border-bottom: 0;
     }
     & .ref-jump {
-      border-color: transparent;
-      background: none;
-      padding-inline: 0;
+      border-color: var(--line);
+      background: var(--surface);
     }
     & .ref-jump-value {
       color: var(--link);
-      text-decoration: underline;
-      text-decoration-color: color-mix(in srgb, var(--link) 35%, transparent);
-      text-underline-offset: 3px;
     }
     & .related-item[aria-selected='true'] {
-      background: var(--raised);
+      background: var(--accent-soft);
+      box-shadow: inset 2px 0 0 var(--accent);
     }
     & .related-item[aria-selected='true'] .related-count {
-      color: var(--ink);
+      color: var(--accent-ink);
     }
     & .related-item[aria-selected='true'] .related-table {
       font-weight: 600;
-    }
-    & .record-children .table-wrap > table {
-      border-top-width: 1px;
+      color: var(--ink);
     }
 
-    /* ---------- the landing and the schema: plain paper ---------- */
+    /* ---------- the landing and the schema ---------- */
 
+    & .landing-top > .shape {
+      border: 1px solid var(--line);
+      border-radius: var(--radius-panel);
+      background: var(--surface);
+    }
+    & body .shape-label,
+    & body .landing-starts-head {
+      font-size: var(--text-xs);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-subtle);
+    }
+    & .shape-link {
+      color: var(--link);
+    }
     & .landing-chip {
-      border-color: transparent;
-      background: none;
-      padding-inline: 0;
-      margin-inline-end: var(--space-4);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
     }
     & .diagram-viewport {
-      background-color: var(--surface);
+      background-color: var(--ground);
+      background-image: radial-gradient(color-mix(in srgb, var(--line-strong) 42%, transparent) 1px, transparent 1.5px);
+      background-size: 16px 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-panel);
     }
     & .node > rect {
+      rx: 2px;
+      ry: 2px;
       stroke: var(--line-strong);
     }
     & .node-head text {
       fill: var(--ink);
     }
-    & .node-focus > rect {
-      stroke: var(--ink);
+    & :is(.node-focus, .node.lit) > rect {
+      stroke: var(--accent);
+      stroke-width: 1.5px;
     }
     & .edge {
       stroke: var(--line-strong);
+    }
+    & svg.has-focus .edge:not(.dim) {
+      stroke: var(--accent);
+      stroke-width: 1.75px;
+    }
+    & svg.has-focus :is(.edge.dim, .node.dim) {
+      opacity: 0.28;
     }
 
     @media (hover: hover) {
@@ -249,20 +286,12 @@
         background: var(--row-hover);
       }
       & .ref-jump:hover {
-        background: none;
-        border-color: transparent;
-      }
-      & .ref-jump:hover .ref-jump-value {
-        text-decoration-color: var(--link);
+        border-color: var(--accent);
+        background: var(--accent-soft);
       }
       & .landing-chip:hover {
-        background: none;
-        border-color: transparent;
-      }
-      & .landing-chip:hover .landing-chip-name {
-        color: var(--link);
-        text-decoration: underline;
-        text-underline-offset: 3px;
+        border-color: var(--line-strong);
+        background: var(--raised);
       }
     }
   }

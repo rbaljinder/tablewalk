@@ -19,6 +19,11 @@ test('selects built-in kit looks, Instrument palettes, and falls back to default
 
   window.history.replaceState(null, '', '/demo/customer?look=folio');
   declareHostLooks();
+  expect(visualThemeChoice()).toBe('folio');
+  expect(window.location.search).toBe('');
+
+  window.history.replaceState(null, '', '/demo/customer?look=default');
+  declareHostLooks();
   expect(visualThemeChoice()).toBe('default');
   expect(window.location.search).toBe('');
 
