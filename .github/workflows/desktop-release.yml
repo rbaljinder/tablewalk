@@ -132,6 +132,11 @@ jobs:
           MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
           MAC_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
         run: |
+          if [ -z "$MAC_CSC_LINK" ]; then
+            echo "MAC_CSC_LINK is not set; building macOS unsigned without notarization."
+            echo "MAC_SIGNED=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
           keychain="$RUNNER_TEMP/signing.keychain-db"
           password="$(openssl rand -base64 32)"
           printf '%s' "$MAC_CSC_LINK" | base64 --decode > "$RUNNER_TEMP/signing.p12"
@@ -143,14 +148,16 @@ jobs:
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           rm -f "$RUNNER_TEMP/signing.p12"
           echo "CSC_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "MAC_SIGNED=true" >> "$GITHUB_ENV"
 
       # `stage.mjs` builds the server, packs it with `npm pack`, and installs the
       # tarball with its production dependencies (from the lockfile) into the bundle. Then electron-builder packages
       # it for this OS. On macOS it signs with the Developer ID cert from
-      # the keychain above and notarizes; Windows and Linux have no cert configured, so
-      # nothing is discovered and they ship unsigned.
+      # the keychain above and notarizes when MAC_CSC_LINK is configured; otherwise macOS,
+      # Windows, and Linux ship unsigned.
       - name: Build the installer
         working-directory: desktop
+        shell: bash
         env:
           # macOS Developer ID signing + notarization: electron-builder signs
           # from the keychain the step above prepared (CSC_KEYCHAIN), then
@@ -159,11 +166,15 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          # Windows and Linux stay unsigned: no cert, so nothing to discover.
-          CSC_IDENTITY_AUTO_DISCOVERY: ${{ matrix.os == 'macos-latest' }}
+          # Only auto-discover a signing identity when macOS prepared a signing keychain above.
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ matrix.os == 'macos-latest' && env.MAC_SIGNED == 'true' }}
         run: |
           node scripts/stage.mjs
-          npx electron-builder ${{ matrix.platform }} --publish never
+          if [ "${{ matrix.os }}" = "macos-latest" ] && [ "${MAC_SIGNED:-false}" != "true" ]; then
+            npx electron-builder ${{ matrix.platform }} --publish never -c.mac.notarize=false
+          else
+            npx electron-builder ${{ matrix.platform }} --publish never
+          fi
 
       # Upload built installers from each OS leg. On a tag push, the single `publish` job below downloads them and
       # creates/updates the GitHub Release once (avoiding concurrent Release-creation races across the three legs).
