@@ -50,9 +50,13 @@ export const CLIENT = join(ROOT, 'dist/client');
    Script ceilings rose for 1.0.0, on kit 1.0.0 (script raw 1_420_000 to 1_475_000, brotli 380_000 to 405_000): between
    rc.91 and 1.0.0 Mistri added the Parlor and Signal built-in looks, Fern and Sky palettes, @ui-sdk@0.1.0-beta.23, and
    client/SDK hardening, measuring 1408.0 KB raw and 383.3 KB brotli (style dropped further to 526.0 KB raw / 68.7 KB
-   brotli). */
+   brotli).
+   Style ceilings rose for 1.1.0, on kit 1.7.0 (style raw 558_000 to 615_000, brotli 72_000 to 76_000): Mistri 1.7.0
+   moved workbenchBase.css and sql.css out of style.css into @mistriwork/kit/client/workbenchLook.css, which
+   workbenchShell.js now imports alongside looks/native.css, measuring 588.8 KB raw and 72.4 KB brotli (script stayed
+   flat at 1433.7 KB raw / 389.6 KB brotli with Breakdown Charts lazy-loaded on demand). */
 export const BUDGET = {
-  workbench: { script: { raw: 1_475_000, br: 405_000 }, style: { raw: 558_000, br: 72_000 } },
+  workbench: { script: { raw: 1_475_000, br: 405_000 }, style: { raw: 615_000, br: 76_000 } },
 };
 
 /* The chrome's words in a language besides English (src/client/copy/<lang>.ts), one chunk each, which only a reader of

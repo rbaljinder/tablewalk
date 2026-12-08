@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.1.0
+
+Built on `@mistriwork/engine`, `@mistriwork/kit`, and `@mistriwork/ui` at exact version `1.7.0`.
+
+- **Mistri `1.7.0` Platform Upgrade:**
+  - Updated `@mistriwork/engine`, `@mistriwork/kit`, and `@mistriwork/ui` from `1.0.0` to `1.7.0`, bringing pipelined
+    PostgreSQL read batches, tuple-mode (`rowMode: 'array'`) PostgreSQL wire reads, six lazy-loaded locale packs,
+    persisted grid column sizing and visibility, and the new **`Porcelain`** built-in theme (`?look=porcelain`, quiet
+    alabaster day / Obsidian studio dark) in place of the removed `Sage` and `Bloom` looks.
+- **Interactive Breakdown Charts:**
+  - Every Breakdown query in the Workbench now includes a collapsible **Chart** panel (lazy-loaded on demand via
+    `@mistriwork/ui/charts/core.js`, adding zero bytes to the cold first-paint budget) with **Bar**, **Line** (auto-selected
+    for date/time buckets with chronological ordering and smooth monotone curves), and **Donut** views, a measure
+    selector for multi-measure breakdowns, live hover share readouts, and click-to-drill-down straight into the
+    matching table rows.
+- **Live Connection Pool Diagnostics:**
+  - Extended MCP `perf` and **Check the shape → Index & scan health** with live connection pool utilization metrics
+    (`inUse/size`, `open`, `waiting`, `queued`, `timedOut`, `checkouts`, and pooler mode) from Mistri's pool telemetry,
+    plus a high-severity `pool-saturation` finding whenever checkouts queue or time out.
+- **Atomic Numeric Delta Updates in MCP `update`:**
+  - MCP `update` now accepts `{ add: number }` atomic deltas on numeric columns (compiled as `COALESCE(col, 0) + delta`
+    via Mistri `1.7.0`'s `AtomicAdd`), supporting `dryRun: true`, optimistic `expected` guards, and recorded `revert`
+    undo while rejecting malformed delta payloads.
+- **Structured NDJSON Logging:**
+  - Added `TABLEWALK_LOG_FORMAT=json` (and `TABLEWALK_LOG_LEVEL=debug|info|warn|error`, bridging to Mistri's
+    `MISTRI_LOG_FORMAT` / `MISTRI_LOG_LEVEL`) so deployed instances emit trace-correlated, secret-safe NDJSON log lines
+    to stdout for container log collectors.
+
 ## 1.0.0
 
 First stable **1.0.0** release of `tablewalk`, built on `@mistriwork/engine`, `@mistriwork/kit`, and `@mistriwork/ui` at

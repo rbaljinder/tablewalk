@@ -102,6 +102,7 @@ invoice sum total by customer_id.country_code.name as country
 - Measures: `count`, `count distinct <column>`, `sum`, `avg`, `min` and `max`, several at once with commas.
 - A date can be grouped by `day`, `month`, `quarter` or `year`.
 - Up to three things to group by, and a path works as one of them.
+- Toggle **Chart** in the breakdown header to switch between horizontal **Bar**, **Line** (auto-selected for time buckets), and **Donut** views, pick any numeric measure, and click any bar, point, or slice to drill down into the matching rows.
 
 ## When it cannot say it
 

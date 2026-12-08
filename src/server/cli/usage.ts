@@ -318,7 +318,8 @@ route is).
 Set TABLEWALK_DIAGNOSTICS=1 for best-effort HTTP JSONL diagnostics on stderr
 and generated X-Request-ID response headers. Disabled by default. These records
 omit URLs, bodies, identities, SQL and error messages; existing human CLI logs
-are separate.
+are separate. Set TABLEWALK_LOG_FORMAT=json (optional TABLEWALK_LOG_LEVEL=debug|info|warn|error)
+for trace-correlated NDJSON logs on stdout.
 
 Browsing is read-only, held by the adapter: a read runs one statement in a
 read-only transaction. Editing is off by default, per connection: its

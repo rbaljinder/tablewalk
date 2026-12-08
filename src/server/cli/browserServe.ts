@@ -54,8 +54,14 @@ export async function serveBrowser(opts: Options, registry: Registry, config: St
     diagnostics: diagnosticsFromEnvironment(process.env.TABLEWALK_DIAGNOSTICS),
     ready: () => listening && !stopping,
   };
-  /* OpenTelemetry when OTEL_* asks for it; nothing is loaded otherwise. */
-  const telemetry = await startTelemetry(process.env, await packageVersion(), undefined, 'tablewalk');
+  const version = await packageVersion();
+  /* OpenTelemetry (OTEL_*) and structured NDJSON stdout logs (TABLEWALK_LOG_FORMAT=json / MISTRI_LOG_FORMAT=json). */
+  const telemetryEnv: Record<string, string | undefined> = {
+    ...process.env,
+    ...(process.env.TABLEWALK_LOG_FORMAT && !process.env.MISTRI_LOG_FORMAT ? { MISTRI_LOG_FORMAT: process.env.TABLEWALK_LOG_FORMAT } : {}),
+    ...(process.env.TABLEWALK_LOG_LEVEL && !process.env.MISTRI_LOG_LEVEL ? { MISTRI_LOG_LEVEL: process.env.TABLEWALK_LOG_LEVEL } : {}),
+  };
+  const telemetry = await startTelemetry(telemetryEnv, version, undefined, 'tablewalk');
   /* Each diagnostics summary carries the pools and the event loop as they were when it was taken. */
   serving.diagnostics?.watchCapacity(() => collectCapacity(registry));
   let server: Server;

@@ -104,4 +104,6 @@ export const say = defineMessages({
   fmtMarkdown: 'Markdown',
   fmtInsert: 'SQL INSERT',
   fmtIn: 'IN (…)',
+  bdChartToggle: 'Chart',
+  bdChartToggleTitle: 'Show or hide interactive chart for this breakdown',
 });
