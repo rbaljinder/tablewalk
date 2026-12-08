@@ -74,6 +74,8 @@ A request from beyond loopback — or on loopback when forwarded headers, a non-
 
 `GET /healthz` says the process is up and `GET /readyz` says it can serve. The image's `HEALTHCHECK` polls `/healthz`. On SIGTERM, `--drain-delay` keeps `/readyz` answering 503 for a few seconds so a load balancer takes the instance out first, and `--shutdown-grace` bounds how long an unfinished response may hold the process after that. Keep both inside your platform's stop timeout.
 
+Set `TABLEWALK_LOG_FORMAT=json` (and optionally `TABLEWALK_LOG_LEVEL=info`) for trace-correlated NDJSON logs on stdout suitable for Datadog, CloudWatch, or Loki without leaking row values or SQL parameters.
+
 ## Writes in a deployment
 
 Connections are read-only unless the mounted config says `"writable": true` for one, and the server enforces it whatever the page sends. Leaving it out is the right default for a file a colleague may copy without reading every line. See [Writing](/docs/writing/).

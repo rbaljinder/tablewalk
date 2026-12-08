@@ -59,16 +59,16 @@ test('Workbench: native default, real Theme lab and Preferences looks, canonical
 
   let lab = await openDialog(page, 'Theme lab');
   await expect(lab.getByRole('button', { name: labelled('Visual theme') })).toContainText('Workbench default');
-  await choose(page, lab, 'Visual theme', 'Sage');
-  await expect(page.locator('html')).toHaveAttribute('data-visual-theme', 'sage');
-  await expect(page.locator('html')).toHaveAttribute('data-theme-style', 'sage');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 242, 236)');
-  await expect(page.locator('body')).toHaveCSS('color', 'rgb(31, 35, 32)');
-  expect(await page.evaluate((key) => localStorage.getItem(key), WORKBENCH_LOOK)).toBe('sage');
+  await choose(page, lab, 'Visual theme', 'Gallery');
+  await expect(page.locator('html')).toHaveAttribute('data-visual-theme', 'gallery');
+  await expect(page.locator('html')).toHaveAttribute('data-theme-style', 'gallery');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 248, 245)');
+  await expect(page.locator('body')).toHaveCSS('color', 'rgb(28, 25, 23)');
+  expect(await page.evaluate((key) => localStorage.getItem(key), WORKBENCH_LOOK)).toBe('gallery');
 
   for (const [label, value, background] of [
-    ['Dark', 'dark', 'rgb(20, 22, 19)'],
-    ['Light', 'light', 'rgb(244, 242, 236)'],
+    ['Dark', 'dark', 'rgb(19, 17, 15)'],
+    ['Light', 'light', 'rgb(250, 248, 245)'],
   ]) {
     await choose(page, lab, 'Color mode', label);
     await expect(page.locator('html')).toHaveAttribute('data-theme', value);
@@ -76,7 +76,7 @@ test('Workbench: native default, real Theme lab and Preferences looks, canonical
     expect(await page.evaluate(() => localStorage.getItem('mistri.theme'))).toBe(value);
     await page.reload();
     await expect(page.locator('.table-wrap table').first()).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('data-visual-theme', 'sage');
+    await expect(page.locator('html')).toHaveAttribute('data-visual-theme', 'gallery');
     await expect(page.locator('html')).toHaveAttribute('data-theme', value);
     await expect(page.locator('body')).toHaveCSS('background-color', background);
     lab = await openDialog(page, 'Theme lab');
@@ -85,7 +85,7 @@ test('Workbench: native default, real Theme lab and Preferences looks, canonical
   await lab.getByRole('button', { name: 'Close', exact: true }).click();
 
   let prefs = await openDialog(page, 'Preferences');
-  await expect(prefs.getByRole('button', { name: labelled('Visual theme') })).toContainText('Sage');
+  await expect(prefs.getByRole('button', { name: labelled('Visual theme') })).toContainText('Gallery');
   await choose(page, prefs, 'Visual theme', 'Mono');
   await expect(page.locator('html')).toHaveAttribute('data-visual-theme', 'mono');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
@@ -133,9 +133,9 @@ test('Workbench does not inherit saved App looks or offer App branding as its na
   await prefs.getByRole('button', { name: labelled('Visual theme') }).click();
   await expect(page.getByRole('option', { name: 'Workbench default', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('option', { name: /dealer.brand/i })).toHaveCount(0);
-  await page.getByRole('option', { name: 'Sage', exact: true }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-visual-theme', 'sage');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 242, 236)');
+  await page.getByRole('option', { name: 'Gallery', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-visual-theme', 'gallery');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 248, 245)');
   await expect(page.locator('html')).not.toHaveAttribute('data-record-branding');
   expect(
     await page
@@ -147,8 +147,8 @@ test('Workbench does not inherit saved App looks or offer App branding as its na
     ['keystone', 'dealer-brand'],
   ]);
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-visual-theme', 'sage');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 242, 236)');
+  await expect(page.locator('html')).toHaveAttribute('data-visual-theme', 'gallery');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 248, 245)');
   await expect(page.locator('html')).not.toHaveAttribute('data-record-branding');
 });
 

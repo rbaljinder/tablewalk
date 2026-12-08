@@ -523,7 +523,9 @@ is sent an id, a name, a dialect and a redacted detail, never a password.
 
 Opt-in local request diagnostics are available with `TABLEWALK_DIAGNOSTICS=1`.
 Generated request IDs correlate response headers with fixed-shape JSONL events
-on stderr, without recording URLs, business payloads or SQL. No telemetry is
+on stderr, without recording URLs, business payloads or SQL. Set
+`TABLEWALK_LOG_FORMAT=json` (and optional `TABLEWALK_LOG_LEVEL`) for
+trace-correlated NDJSON logs on stdout in container deployments. No telemetry is
 sent upstream. See HTTP diagnostics ([`docs/observability.md`](https://github.com/rbaljinder/mistri/blob/main/docs/observability.md)) for the event
 contract, existing-log distinction and delivery limits.
 

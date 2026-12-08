@@ -219,6 +219,47 @@ test('inspects live index & scan health (perf) and explores foreign-key join pat
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
+test('renders live connection pool diagnostics and pool-saturation findings on perf tab', async () => {
+  byTool = {
+    perf: {
+      scannedTables: 3,
+      pool: [
+        {
+          role: 'read',
+          pooler: 'transaction',
+          size: 4,
+          open: 4,
+          inUse: 4,
+          waiting: 2,
+          saturated: true,
+          checkouts: 142,
+          queued: 9,
+          timedOut: 1,
+          failed: 0,
+        },
+      ],
+      counts: { high: 1, medium: 0, low: 0 },
+      rules: { 'pool-saturation': { why: 'raise pool.read or optimize slow queries' } },
+      findings: [
+        {
+          table: '(connection pool)',
+          rule: 'pool-saturation',
+          severity: 'high',
+          message: 'Pool "read" (4/4 in use, 2 waiting, 9 queued, 1 timed out) is saturated.',
+        },
+      ],
+    },
+  };
+  draw(<ShapeCheckDialog onClose={() => {}} initialTab="perf" />);
+  await screen.findByRole('region', { name: 'Connection pool' });
+  expect(screen.getByText('saturated')).toBeInTheDocument();
+  expect(screen.getByText('4 / 4 in use')).toBeInTheDocument();
+  expect(screen.getByText('2 waiting')).toBeInTheDocument();
+  expect(screen.getByText('1 timed out')).toBeInTheDocument();
+  expect(screen.getByText('142 checkouts')).toBeInTheDocument();
+  expect(screen.getByText(/Pool "read".*is saturated/)).toBeInTheDocument();
+});
+
 test('a clean schema says so', async () => {
   result = { findings: [] };
   draw(<ShapeCheckDialog onClose={() => {}} />);

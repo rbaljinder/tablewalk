@@ -1,6 +1,6 @@
 {
   "name": "tablewalk",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Follow the data. A database browser built around the walk: a foreign key is a place you can go.",
   "keywords": [
     "browser",
@@ -55,9 +55,9 @@
     "audit:prod": "npm audit --omit=dev --audit-level=high"
   },
   "dependencies": {
-    "@mistriwork/engine": "1.0.0",
-    "@mistriwork/kit": "1.0.0",
-    "@mistriwork/ui": "1.0.0"
+    "@mistriwork/engine": "1.7.0",
+    "@mistriwork/kit": "1.7.0",
+    "@mistriwork/ui": "1.7.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

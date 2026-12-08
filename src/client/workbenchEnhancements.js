@@ -46,6 +46,7 @@ import { say } from './copy/workbench/workbenchEnhancements.js';
 import './workbenchEnhancements.css';
 
 const FILTER_COLLAPSED_KEY = 'tablewalk.filters.collapsed';
+const BREAKDOWN_CHART_OPEN_KEY = 'tablewalk.breakdown.chart.open';
 const FOLLOW_AGENT_KEY = 'mistri.followAgent.v1';
 const SAVED_FILTERS_KEY = 'mistri.views.v1';
 const COMPOSER_VIEWS_KEY = 'mistri.composer.v1';
@@ -358,6 +359,11 @@ export function extractVisibleGridData(tableEl) {
 export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, runQueryText, registerQueryObserver }) {
   let filtersCollapsed = Boolean(loadJson(FILTER_COLLAPSED_KEY, false));
   shellBody().classList.toggle('wb-filters-collapsed', filtersCollapsed);
+  let bdChartOpen = Boolean(loadJson(BREAKDOWN_CHART_OPEN_KEY, true));
+  /** @type {{ signature: string; kind: 'bar' | 'line' | 'donut' | null; measure: string | null }} */
+  let bdChartState = { signature: '', kind: null, measure: null };
+  /** @type {Promise<typeof import('./breakdownCharts.js')> | null} */
+  let bdChartModPromise = null;
 
   /* Recent multi-token queries & breakdowns in ⌘K, shared across sibling environments. */
   registerQueryObserver?.((raw) => {
@@ -1796,6 +1802,76 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     } else {
       shellById('wb-extract-fixture-btn')?.remove();
       shellById('wb-compare-record-btn')?.remove();
+    }
+
+    /* 2c. Breakdown interactive charts (lazy-loaded on demand) */
+    const bdHead = curEntry?.kind === 'breakdown' ? shellQuery('#content .result-head') : null;
+    const bdWrap = curEntry?.kind === 'breakdown' ? shellQuery('#content .table-wrap') : null;
+    const bdTable = /** @type {HTMLTableElement | null} */ (bdWrap?.querySelector('table') ?? null);
+    if (curEntry?.kind === 'breakdown' && bdHead && bdWrap && bdTable && !shell().inApp()) {
+      let toggleBtn = /** @type {HTMLButtonElement | null} */ (shellById('wb-bd-chart-toggle'));
+      if (!toggleBtn) {
+        toggleBtn = document.createElement('button');
+        toggleBtn.id = 'wb-bd-chart-toggle';
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'ghost wb-bd-chart-toggle';
+        toggleBtn.title = say('bdChartToggleTitle');
+        toggleBtn.textContent = say('bdChartToggle');
+        toggleBtn.addEventListener('click', () => {
+          bdChartOpen = !bdChartOpen;
+          saveJson(BREAKDOWN_CHART_OPEN_KEY, bdChartOpen);
+          scheduleSync();
+        });
+        const exportWrap = bdHead.querySelector('.export');
+        if (exportWrap) exportWrap.insertAdjacentElement('beforebegin', toggleBtn);
+        else bdHead.append(toggleBtn);
+      }
+      toggleBtn.setAttribute('aria-pressed', String(bdChartOpen));
+      toggleBtn.classList.toggle('active', bdChartOpen);
+
+      if (bdChartOpen) {
+        bdChartModPromise ??= import('./breakdownCharts.js');
+        void bdChartModPromise.then((mod) => {
+          const latestEntry = currentEntry();
+          if (latestEntry?.kind !== 'breakdown' || !bdChartOpen) return;
+          const liveWrap = shellQuery('#content .table-wrap');
+          const liveTable = /** @type {HTMLTableElement | null} */ (liveWrap?.querySelector('table') ?? null);
+          if (!liveWrap || !liveTable) return;
+          const series = mod.extractBreakdownSeries(liveTable);
+          if (!series) {
+            shellById('wb-bd-chart-panel')?.remove();
+            return;
+          }
+          let panel = shellById('wb-bd-chart-panel');
+          if (!panel) {
+            panel = document.createElement('section');
+            panel.id = 'wb-bd-chart-panel';
+            panel.className = 'wb-bd-chart-panel';
+            liveWrap.insertAdjacentElement('beforebegin', panel);
+          }
+          if (panel.dataset.signature === series.signature && panel.childElementCount > 0) return;
+          if (bdChartState.signature !== series.signature) {
+            bdChartState = {
+              signature: series.signature,
+              kind: null,
+              measure: bdChartState.measure && series.measures.includes(bdChartState.measure) ? bdChartState.measure : null,
+            };
+          }
+          panel.dataset.signature = series.signature;
+          mod.renderBreakdownChart(panel, series, {
+            state: bdChartState,
+            onSelectRow: (rowIndex) => {
+              const target = /** @type {HTMLElement | null} */ (shellQuery(`#content .table-wrap tbody tr[data-row="${rowIndex}"]`));
+              target?.click();
+            },
+          });
+        });
+      } else {
+        shellById('wb-bd-chart-panel')?.remove();
+      }
+    } else {
+      shellById('wb-bd-chart-toggle')?.remove();
+      shellById('wb-bd-chart-panel')?.remove();
     }
 
     /* 3. Per-column `masked` badges on redacted connections */

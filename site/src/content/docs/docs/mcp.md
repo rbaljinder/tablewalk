@@ -73,7 +73,7 @@ Twenty-eight tools: twenty-two read-only, and six writes that are listed only wh
 | `order` | What has to exist first: tables in insert order, and the reverse for teardown. | `{"tables": ["invoice_line", "customer"]}` |
 | `fixture` | One real row and everything it needs to exist (with optional `redact: true` masking), ready for `insert_graph`. | `{"table": "invoice", "key": {"id": 1001}, "children": true, "redact": true}` |
 | `lint` | What the shape will cost: keyless tables, unindexed foreign keys, naive timestamps. | `{"severity": "high"}` |
-| `perf` | Live index, scan, bloat, planner-statistics and lock/session contention diagnostics (`pg_stat_user_tables`, `pg_stat_user_indexes`, `pg_stat_activity`, `pg_locks` and `pg_blocking_pids` on PostgreSQL; `PRAGMA index_list`, `EXPLAIN QUERY PLAN` and `sqlite_stat1` on SQLite) with ready-to-run remediation SQL. | `{"severity": "medium"}` |
+| `perf` | Live index, scan, bloat, planner-statistics, connection-pool saturation (`pool` utilization metrics), and lock/session contention diagnostics (`pg_stat_user_tables`, `pg_stat_user_indexes`, `pg_stat_activity`, `pg_locks` and `pg_blocking_pids` on PostgreSQL; `PRAGMA index_list`, `EXPLAIN QUERY PLAN` and `sqlite_stat1` on SQLite) with ready-to-run remediation SQL. | `{"severity": "medium"}` |
 | `anomalies` | Data-level counterpart to `lint`: temporal inversions, dangling soft-delete lifecycles, negative unsigned business measures (`total`, `quantity < 0`), future-dated audit timestamps (`> tomorrow`), and >=95%-populated nullable FKs with null outliers. | `{"severity": "high"}` |
 | `change_impact` | What breaks if a table or column changes, asked before writing the migration. | `{"table": "customer", "column": "email"}` |
 | `verify_ddl` | Runs candidate DDL in an isolated SQLite copy or rolled-back PostgreSQL transaction and returns `diff` plus newly introduced `lint` findings. | `{"sql": "ALTER TABLE invoice ADD COLUMN po_number text"}` |
@@ -84,7 +84,7 @@ Listed only when a connection is `"writable": true`, and refused on any other co
 
 | Tool | What it does | Example arguments |
 | --- | --- | --- |
-| `update` | Sets columns on exactly one row (`dryRun: true` checks inside `BEGIN … ROLLBACK`). | `{"table": "invoice", "key": {"id": 1001}, "set": {"status": "paid"}}` |
+| `update` | Sets columns on exactly one row; numeric columns also accept atomic deltas (`{"add": 500}` → `COALESCE(col, 0) + 500`), and `dryRun: true` checks inside `BEGIN … ROLLBACK`. | `{"table": "invoice", "key": {"id": 1001}, "set": {"status": "paid", "total": {"add": 25}}}` |
 | `insert` | Adds one row and answers with what the database stored (`dryRun: true` rolls back after inspecting defaults and keys). | `{"table": "country", "values": {"code": "IS", "name": "Iceland"}}` |
 | `delete` | Removes one row in two calls: the first reports what points at it, the second confirms. | `{"table": "invoice", "key": {"id": 1001}, "confirm": true}` |
 | `insert_graph` | Inserts related rows in one transaction, all or none (`dryRun: true` validates and rolls back). A row names its parent by label. | `{"rows": [{"table": "customer", "as": "c1", "values": {"name": "Dry Creek"}}, {"table": "invoice", "values": {"customer_id": {"ref": "c1"}, "invoice_date": "2026-11-02", "total": 99.5}}]}` |

@@ -44,8 +44,23 @@ interface PerfFindingItem extends Finding {
   approxRows?: number;
   suggestedSql?: string;
 }
+interface PoolRoleItem {
+  role: string;
+  replica?: number;
+  pooler: string;
+  size: number;
+  open: number | null;
+  inUse: number;
+  waiting: number;
+  saturated: boolean;
+  checkouts: number;
+  queued: number;
+  timedOut: number;
+  failed: number;
+}
 interface PerfResult {
   scannedTables?: number;
+  pool?: PoolRoleItem[];
   findings?: PerfFindingItem[];
   rules?: Record<string, { why?: string }>;
   counts?: { high: number; medium: number; low: number };
@@ -197,6 +212,61 @@ function DiagnosticBars({ heading, rows }: { heading: string; rows: DiagnosticBa
   );
 }
 
+function PoolHealthPanel({ roles }: { roles: PoolRoleItem[] }) {
+  if (!roles.length) return null;
+  const anySaturated = roles.some((r) => r.saturated || r.timedOut > 0);
+  return (
+    <section className="shape-pool-card" aria-label={say('poolHeading')}>
+      <div className="shape-pool-card-head">
+        <p className="shape-pool-card-title">{say('poolHeading')}</p>
+        <span className={`shape-hop-status ${anySaturated ? 'is-unindexed' : 'is-indexed'}`}>
+          {anySaturated ? say('poolSaturatedBadge') : say('poolHealthyBadge')}
+        </span>
+      </div>
+      <div className="shape-pool-list">
+        {roles.map((r) => {
+          const roleLabel = r.replica !== undefined ? `${r.role}#${r.replica}` : r.role;
+          const cap = Math.max(1, r.size);
+          const scale = valueScale({ min: 0, max: cap }, { intervals: 2 });
+          const meterW = 240;
+          const zeroAt = scale.share(0) * meterW;
+          const valueAt = scale.share(Math.min(cap, Math.max(0, r.inUse))) * meterW;
+          const span = r.inUse > 0 ? barSpan(valueAt, zeroAt, 3) : { start: 0, length: 0 };
+          const tone: 'high' | 'medium' | 'low' =
+            r.saturated || r.timedOut > 0 ? 'high' : r.waiting > 0 || r.inUse / cap >= 0.8 ? 'medium' : 'low';
+          return (
+            <div key={roleLabel} className="shape-pool-row">
+              <div className="shape-pool-row-top">
+                <span className="shape-pool-role">
+                  <span>{roleLabel}</span>
+                  {r.pooler && r.pooler !== 'none' ? <span className="shape-pool-mode">{r.pooler}</span> : null}
+                </span>
+                <span className="shape-pool-stats">
+                  <span>{say('poolUsageStat', { inUse: formatNumber(r.inUse), size: formatNumber(r.size) })}</span>
+                  {r.waiting > 0 ? (
+                    <span className="shape-pool-stat-warn">{say('poolWaitingStat', { count: formatNumber(r.waiting) })}</span>
+                  ) : null}
+                  {r.queued > 0 ? <span>{say('poolQueuedStat', { count: formatNumber(r.queued) })}</span> : null}
+                  {r.timedOut > 0 ? (
+                    <span className="shape-pool-stat-warn">{say('poolTimedOutStat', { count: formatNumber(r.timedOut) })}</span>
+                  ) : null}
+                  <span>{say('poolCheckoutsStat', { count: formatNumber(r.checkouts) })}</span>
+                </span>
+              </div>
+              <svg className="shape-pool-meter" viewBox={`0 0 ${meterW} 8`} preserveAspectRatio="none" aria-hidden="true">
+                <rect x={0} y={1} width={meterW} height={6} rx={3} className="shape-diag-bar-track" />
+                {span.length > 0 ? (
+                  <rect x={span.start} y={1} width={span.length} height={6} rx={3} className={`shape-diag-bar-fill tone-${tone}`} />
+                ) : null}
+              </svg>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function ShapeCheckDialog({ onClose, initialTab = 'lint' }: { onClose: () => void; initialTab?: ShapeTab }) {
   const dialog = useRef<ModalHandle>(null);
   const [tab, setTab] = useState<ShapeTab>(initialTab);
@@ -323,6 +393,7 @@ export function ShapeCheckDialog({ onClose, initialTab = 'lint' }: { onClose: ()
   const counts = result.counts ?? { high: 0, medium: 0, low: 0 };
 
   const perfResult = perf.data?.structuredContent ?? {};
+  const perfPool = perfResult.pool ?? [];
   const perfList = perfResult.findings ?? [];
   const perfRules = perfResult.rules ?? {};
   const perfCounts = perfResult.counts ?? { high: 0, medium: 0, low: 0 };
@@ -514,12 +585,14 @@ export function ShapeCheckDialog({ onClose, initialTab = 'lint' }: { onClose: ()
                     : say('noPerfFindings')}
                 </span>
               </p>
+              {perfPool.length > 0 ? <PoolHealthPanel roles={perfPool} /> : null}
               {perfList.length > 0 ? (
                 <DiagnosticBars
                   heading={say('perfChartHeading')}
                   rows={groupFindings(perfList)
                     .map(([table, list]) => {
-                      const meta = findTable(table) as TableMeta | undefined;
+                      const isStaticGroup = table.startsWith('(');
+                      const meta = isStaticGroup ? undefined : (findTable(table) as TableMeta | undefined);
                       const maxRows = Math.max(
                         0,
                         meta?.approxRows ?? 0,
@@ -538,23 +611,31 @@ export function ShapeCheckDialog({ onClose, initialTab = 'lint' }: { onClose: ()
                 />
               ) : null}
               {groupFindings(perfList).map(([table, list]) => {
-                const meta = findTable(table) as TableMeta | undefined;
+                const isStaticGroup = table.startsWith('(');
+                const meta = isStaticGroup ? undefined : (findTable(table) as TableMeta | undefined);
                 const approx = meta?.approxRows ?? list.find((f) => f.approxRows !== undefined)?.approxRows;
                 return (
                   <div key={table} className="shape-check-group">
                     <div className="shape-check-group-head">
-                      <button
-                        type="button"
-                        className="shape-check-table"
-                        title={say('openTable', { table })}
-                        onClick={() => {
-                          close();
-                          go(tableView(meta?.id ?? table), 'reset');
-                        }}
-                      >
-                        <span>{meta?.name ?? table}</span>
-                        <span className="shape-check-count">{`${list.length}`}</span>
-                      </button>
+                      {isStaticGroup ? (
+                        <span className="shape-check-table is-static">
+                          <span>{table}</span>
+                          <span className="shape-check-count">{`${list.length}`}</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="shape-check-table"
+                          title={say('openTable', { table })}
+                          onClick={() => {
+                            close();
+                            go(tableView(meta?.id ?? table), 'reset');
+                          }}
+                        >
+                          <span>{meta?.name ?? table}</span>
+                          <span className="shape-check-count">{`${list.length}`}</span>
+                        </button>
+                      )}
                       {approx !== undefined ? (
                         <span className="shape-check-approx">{say('approxRowsTag', { rows: formatNumber(approx) })}</span>
                       ) : null}

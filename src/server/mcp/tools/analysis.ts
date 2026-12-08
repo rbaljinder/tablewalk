@@ -473,13 +473,14 @@ export const definitions = [
   {
     name: 'perf',
     description:
-      'Live index, scan, bloat, and planner-statistics diagnostics across a connection or a single table. ' +
+      'Live index, scan, bloat, connection-pool, and planner-statistics diagnostics across a connection or a single table. ' +
       'On PostgreSQL (`pg_stat_user_tables` and `pg_stat_user_indexes`), surfaces sequential-scan hotspots, ' +
       'duplicate prefix btree indexes, zero-scan non-constraint indexes, dead-tuple bloat, and stale ANALYZE ' +
       'statistics with ready-to-run `DROP INDEX CONCURRENTLY`, `VACUUM (ANALYZE)`, or `ANALYZE` SQL. ' +
       'On SQLite (`PRAGMA index_list`, `EXPLAIN QUERY PLAN`, and `sqlite_stat1`), surfaces redundant prefix ' +
       'indexes, views that trigger full-table scans on populated tables, and multi-index tables missing ' +
-      'selectivity statistics. Reads zero row values and intersects strictly with the policy-filtered schema.',
+      'selectivity statistics. Also returns live adapter `pool` utilization and saturation metrics when available. ' +
+      'Reads zero row values and intersects strictly with the policy-filtered schema.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -515,6 +516,27 @@ export const definitions = [
           additionalProperties: {
             type: 'object',
             properties: { severity: { type: 'string' }, why: { type: 'string' } },
+          },
+        },
+        pool: {
+          type: 'array',
+          description: 'Live connection pool utilization per role (read, write, replica) when reported by the adapter.',
+          items: {
+            type: 'object',
+            properties: {
+              role: { type: 'string' },
+              replica: { type: 'number' },
+              pooler: { type: 'string' },
+              size: { type: 'number' },
+              open: { type: ['number', 'null'] },
+              inUse: { type: 'number' },
+              waiting: { type: 'number' },
+              saturated: { type: 'boolean' },
+              checkouts: { type: 'number' },
+              queued: { type: 'number' },
+              timedOut: { type: 'number' },
+              failed: { type: 'number' },
+            },
           },
         },
         total: { type: 'number' },
@@ -822,7 +844,7 @@ export const handlers: Record<Name, Handler> = {
       ...(notes.length ? { note: notes.join(' ') } : {}),
     };
   },
-  perf: async ({ registry, args, schema, id, trusted }) => {
+  perf: async ({ registry, adapter, args, schema, id, trusted }) => {
     const only = args.table === undefined ? undefined : tableNamed(schema, String(args.table));
     if (args.table !== undefined && !only) {
       throw new ToolError(
@@ -835,13 +857,15 @@ export const handlers: Record<Name, Handler> = {
     if (floor === -1) throw new ToolError('invalid_argument', '`severity` is high, medium or low.');
     const wanted = new Set(levels.slice(0, floor + 1));
 
-    const { PERF_RULES, checkPerf } = await import('../../perf.js');
+    const { PERF_RULES, checkPerf, inspectPoolHealth } = await import('../../perf.js');
     const scanned = await checkPerf(registry, id, schema, {
       ...(only ? { table: only.id } : {}),
       trusted,
       linkTo,
     });
-    const matched = scanned.findings.filter((f) => wanted.has(f.severity));
+    const { pool, findings: poolFindings } = inspectPoolHealth(adapter.poolStats?.() ?? [], linkTo(id, ''));
+    const allFindings = only ? scanned.findings : [...poolFindings, ...scanned.findings];
+    const matched = allFindings.filter((f) => wanted.has(f.severity));
     const rules: Record<string, { severity: string; why: string }> = {};
     for (const f of matched) rules[f.rule] ??= PERF_RULES[f.rule];
 
@@ -869,6 +893,7 @@ export const handlers: Record<Name, Handler> = {
       dialect: scanned.dialect,
       source: scanned.source,
       scannedTables: scanned.scannedTables,
+      ...(pool.length ? { pool } : {}),
       counts: lintCounts(matched),
       rules,
       findings: kept,

@@ -41,9 +41,10 @@ export const definitions = [
       'Set columns on exactly one row, identified by its whole primary key: ' +
       '`{table, key: {id: 7}, set: {status: "closed", priority: 2}}`. Several columns go ' +
       'in one statement — three fields as three calls is three chances to fail half way. ' +
-      'Pass `dryRun: true` to check constraints, triggers and type coercion inside a rolled-back ' +
-      'transaction without committing. The connection must be marked writable in tablewalk.json; ' +
-      'values are bound, coerced to their column types, and echoed back as applied.',
+      'Numeric columns also accept an atomic SQL delta (`{credit_limit: {add: 500}}`, compiled ' +
+      'as `COALESCE(col, 0) + delta`). Pass `dryRun: true` to check constraints, triggers and ' +
+      'type coercion inside a rolled-back transaction without committing. The connection must be ' +
+      'marked writable in tablewalk.json; values are bound, coerced to their column types, and echoed back as applied.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -51,8 +52,18 @@ export const definitions = [
         key: { type: 'object', additionalProperties: { type: ['string', 'number'] } },
         set: {
           type: 'object',
-          description: 'Column name to new value. null clears a nullable column.',
-          additionalProperties: { type: ['string', 'number', 'boolean', 'null'] },
+          description: 'Column name to new value. null clears a nullable column; `{ "add": number }` applies an atomic numeric delta.',
+          additionalProperties: {
+            oneOf: [
+              { type: ['string', 'number', 'boolean', 'null'] },
+              {
+                type: 'object',
+                properties: { add: { type: 'number' } },
+                required: ['add'],
+                additionalProperties: false,
+              },
+            ],
+          },
         },
         expected: {
           type: 'object',
@@ -473,7 +484,31 @@ export const handlers = {
       );
     const key = (args.key ?? {}) as Record<string, string | number>;
     wholeKeyOrThrow(schema, table, key);
-    const values = (args.set ?? {}) as Record<string, string | number | boolean | null>;
+    const rawSet = args.set;
+    if (!rawSet || typeof rawSet !== 'object' || Array.isArray(rawSet)) {
+      throw new ToolError('invalid_argument', 'Nothing to set.');
+    }
+    const values: UpdateRequest['values'] = {};
+    for (const [col, val] of Object.entries(rawSet as Record<string, unknown>)) {
+      if (val === null || typeof val === 'string' || typeof val === 'boolean') {
+        values[col] = val;
+      } else if (typeof val === 'number') {
+        if (!Number.isFinite(val)) {
+          throw new ToolError('invalid_argument', `Invalid number for "${col}".`);
+        }
+        values[col] = val;
+      } else if (typeof val === 'object' && !Array.isArray(val)) {
+        const obj = val as Record<string, unknown>;
+        const keys = Object.keys(obj);
+        if (keys.length === 1 && keys[0] === 'add' && typeof obj.add === 'number' && Number.isFinite(obj.add)) {
+          values[col] = { add: obj.add };
+        } else {
+          throw new ToolError('invalid_argument', `Invalid value for "${col}": expected a scalar or an atomic delta like { add: 1 }.`);
+        }
+      } else {
+        throw new ToolError('invalid_argument', `Invalid value for "${col}": expected a scalar or an atomic delta like { add: 1 }.`);
+      }
+    }
     if (!Object.keys(values).length) throw new ToolError('invalid_argument', 'Nothing to set.');
     const dryRun = args.dryRun === true || args.dryRun === 'true';
     const request: UpdateRequest = {

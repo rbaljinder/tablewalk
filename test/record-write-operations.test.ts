@@ -42,8 +42,11 @@ function fake(t: TestContext, overrides: Partial<WriteTransaction> = {}) {
     count: async () => 1,
     update: async (r) => {
       calls.push('update');
-      stored = { ...stored, ...r.values };
-      return { affected: 1, applied: r.values, sql };
+      const applied = Object.fromEntries(
+        Object.entries(r.values).map(([k, v]) => [k, typeof v === 'object' && v !== null ? Number(stored?.[k] ?? 0) + v.add : v]),
+      );
+      stored = { ...stored, ...applied };
+      return { affected: 1, applied, sql };
     },
     insert: async (r) => {
       calls.push('insert');

@@ -43,7 +43,23 @@ export type PerfRule =
   | 'view-full-scan'
   | 'missing-analyze-stats'
   | 'lock-contention'
-  | 'long-running-query';
+  | 'long-running-query'
+  | 'pool-saturation';
+
+export interface PoolRoleSummary {
+  role: string;
+  replica?: number;
+  pooler: string;
+  size: number;
+  open: number | null;
+  inUse: number;
+  waiting: number;
+  saturated: boolean;
+  checkouts: number;
+  queued: number;
+  timedOut: number;
+  failed: number;
+}
 
 export interface PerfFinding {
   rule: PerfRule;
@@ -96,7 +112,42 @@ export const PERF_RULES: Record<PerfRule, { severity: Severity; why: string }> =
     severity: 'medium',
     why: 'An open transaction or active query has been running long enough to hold locks, pin MVCC snapshots, and block autovacuum cleanup.',
   },
+  'pool-saturation': {
+    severity: 'high',
+    why: 'Connection checkouts are queuing or timing out because every connection in the pool is busy; raise pool.read (--read-pool) or optimize slow queries.',
+  },
 };
+
+/** Inspect live pool metrics from an adapter and emit findings if any role is saturated. */
+export function inspectPoolHealth(stats: readonly PoolRoleSummary[], link: string): { pool: PoolRoleSummary[]; findings: PerfFinding[] } {
+  const pool: PoolRoleSummary[] = stats.map((s) => ({
+    role: s.role,
+    ...(s.replica !== undefined ? { replica: s.replica } : {}),
+    pooler: s.pooler,
+    size: s.size,
+    open: s.open,
+    inUse: s.inUse,
+    waiting: s.waiting,
+    saturated: s.saturated,
+    checkouts: s.checkouts,
+    queued: s.queued,
+    timedOut: s.timedOut,
+    failed: s.failed,
+  }));
+  const findings: PerfFinding[] = [];
+  for (const s of pool) {
+    if (!s.saturated && s.timedOut === 0) continue;
+    const roleLabel = s.replica !== undefined ? `${s.role}#${s.replica}` : s.role;
+    findings.push({
+      rule: 'pool-saturation',
+      severity: 'high',
+      table: '(connection pool)',
+      message: `Pool "${roleLabel}" (${s.inUse}/${s.size} in use, ${s.waiting} waiting, ${s.queued} queued, ${s.timedOut} timed out) is saturated.`,
+      link,
+    });
+  }
+  return { pool, findings };
+}
 
 export interface PgTableStatRow {
   schema_name: string;

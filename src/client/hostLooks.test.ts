@@ -12,9 +12,9 @@ afterEach(() => {
 });
 
 test('selects built-in kit looks, Instrument palettes, and falls back to default for unknown looks', () => {
-  window.history.replaceState(null, '', '/demo/customer?look=sage');
+  window.history.replaceState(null, '', '/demo/customer?look=porcelain');
   declareHostLooks();
-  expect(visualThemeChoice()).toBe('sage');
+  expect(visualThemeChoice()).toBe('porcelain');
   expect(window.location.search).toBe('');
 
   window.history.replaceState(null, '', '/demo/customer?look=folio');

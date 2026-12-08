@@ -151,6 +151,93 @@
     fill: var(--status-warning);
   }
 
+  .shape-pool-card {
+    margin-block-end: var(--space-3h);
+    padding: var(--space-2h) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--ground);
+  }
+
+  .shape-pool-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-block-end: var(--space-2);
+  }
+
+  .shape-pool-card-title {
+    margin: 0;
+    font: 600 var(--text-xs) var(--face-ui, var(--sans));
+    color: var(--ink-subtle);
+  }
+
+  .shape-pool-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .shape-pool-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-2h);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .shape-pool-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .shape-pool-role {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1h);
+    font: 600 var(--text-xs) var(--code);
+    color: var(--ink);
+  }
+
+  .shape-pool-mode {
+    padding: 0 var(--space-1h);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-item, var(--radius));
+    background: var(--ground);
+    color: var(--ink-subtle);
+    font: 500 var(--text-xs) var(--face-ui, var(--sans));
+  }
+
+  .shape-pool-stats {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    font: 500 var(--text-xs) var(--figures, var(--code));
+    color: var(--ink-muted);
+  }
+
+  .shape-pool-stat-warn {
+    color: var(--status-critical);
+    font-weight: 600;
+  }
+
+  .shape-pool-meter {
+    display: block;
+    inline-size: 100%;
+    height: 8px;
+  }
+
+  .shape-check-table.is-static {
+    cursor: default;
+  }
+
   .shape-dialog-body {
     flex: 1 1 auto;
     overflow-y: auto;

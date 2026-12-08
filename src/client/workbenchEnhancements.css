@@ -703,6 +703,230 @@
     font: var(--text-xs) var(--figures, var(--code));
   }
 
+  .wb-bd-chart-toggle.active {
+    border-color: var(--accent);
+    color: var(--accent-ink, var(--accent));
+    background: var(--accent-soft, var(--raised));
+  }
+
+  .wb-bd-chart-panel {
+    margin-block: var(--space-2) var(--space-3);
+    padding: var(--space-3) var(--space-3h);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .wb-bd-chart-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block-end: var(--space-2h);
+  }
+
+  .wb-bd-chart-controls {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2h);
+  }
+
+  .wb-bd-chart-seg {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--space-0h);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--ground);
+    gap: var(--space-0h);
+  }
+
+  .wb-bd-chart-seg-btn {
+    padding: var(--space-0h) var(--space-2);
+    border: 0;
+    border-radius: var(--radius-item, var(--radius));
+    background: transparent;
+    color: var(--ink-muted);
+    font: 500 var(--text-xs) var(--face-ui, var(--sans));
+    cursor: pointer;
+  }
+
+  .wb-bd-chart-seg-btn.active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-subtle, none);
+  }
+
+  .wb-bd-chart-measure {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1h);
+    font: 500 var(--text-xs) var(--face-ui, var(--sans));
+    color: var(--ink-subtle);
+  }
+
+  .wb-bd-chart-select {
+    padding: var(--space-0h) var(--space-2);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--ground);
+    color: var(--ink);
+    font: 500 var(--text-xs) var(--code);
+    cursor: pointer;
+  }
+
+  .wb-bd-chart-readout {
+    font: 500 var(--text-xs) var(--figures, var(--code));
+    color: var(--ink-muted);
+  }
+
+  .wb-bd-chart-svg {
+    display: block;
+    inline-size: 100%;
+    max-inline-size: 46rem;
+    height: auto;
+    overflow: visible;
+  }
+
+  .wb-bd-chart-label {
+    fill: var(--ink);
+    font: 500 var(--text-xs) var(--code);
+  }
+
+  .wb-bd-chart-value {
+    fill: var(--ink-muted);
+    font: 500 var(--text-xs) var(--figures, var(--code));
+  }
+
+  .wb-bd-chart-track {
+    fill: var(--raised);
+  }
+
+  .wb-bd-chart-fill {
+    fill: var(--chart-1, var(--accent));
+  }
+
+  .wb-bd-chart-fill.is-negative {
+    fill: var(--status-critical);
+  }
+
+  .wb-bd-chart-bar-row.is-clickable,
+  .wb-bd-chart-dot.is-clickable,
+  .wb-bd-donut-slice.is-clickable,
+  .wb-bd-donut-item.is-clickable {
+    cursor: pointer;
+  }
+
+  .wb-bd-chart-grid {
+    stroke: var(--line);
+    stroke-dasharray: 2 3;
+  }
+
+  .wb-bd-chart-axis-line {
+    stroke: var(--line-strong);
+  }
+
+  .wb-bd-chart-axis-text {
+    fill: var(--ink-subtle);
+    font: 500 var(--text-xs) var(--figures, var(--code));
+  }
+
+  .wb-bd-chart-area {
+    fill: color-mix(in srgb, var(--chart-1, var(--accent)) 14%, transparent);
+  }
+
+  .wb-bd-chart-line {
+    fill: none;
+    stroke: var(--chart-1, var(--accent));
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .wb-bd-chart-dot {
+    fill: var(--surface);
+    stroke: var(--chart-1, var(--accent));
+    stroke-width: 2;
+  }
+
+  .wb-bd-donut-layout {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-5);
+  }
+
+  .wb-bd-donut-svg {
+    inline-size: 168px;
+    block-size: 168px;
+    flex: none;
+  }
+
+  .wb-bd-chart-track-ring {
+    stroke: var(--raised);
+  }
+
+  .wb-bd-donut-total {
+    fill: var(--ink);
+    font: 600 var(--text-md) var(--figures, var(--code));
+  }
+
+  .wb-bd-donut-sub {
+    fill: var(--ink-subtle);
+    font: 500 var(--text-xs) var(--face-ui, var(--sans));
+  }
+
+  .wb-bd-donut-legend {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    flex: 1 1 14rem;
+    min-inline-size: 0;
+  }
+
+  .wb-bd-donut-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    border-radius: var(--radius-item, var(--radius));
+    background: transparent;
+    color: var(--ink);
+    font: var(--text-xs) var(--face-ui, var(--sans));
+    text-align: start;
+  }
+
+  .wb-bd-donut-swatch {
+    inline-size: 10px;
+    block-size: 10px;
+    border-radius: var(--radius-item, var(--radius));
+    flex: none;
+  }
+
+  .wb-bd-donut-name {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--code);
+  }
+
+  .wb-bd-donut-stat {
+    flex: none;
+    color: var(--ink-muted);
+    font-family: var(--figures, var(--code));
+  }
+
+  .wb-bd-chart-caption {
+    margin: var(--space-2) 0 0;
+    font: var(--text-xs) var(--face-ui, var(--sans));
+    color: var(--ink-subtle);
+  }
+
   @media (hover: hover) {
     .wb-filter-toggle:hover,
     .wb-pop-action:hover {
@@ -710,13 +934,23 @@
       color: var(--ink);
     }
 
-    .wb-col-item:hover {
+    .wb-col-item:hover,
+    .wb-bd-donut-item.is-clickable:hover {
       background: var(--raised);
     }
 
-    .wb-sidebar-seg-btn:not(.active):hover {
+    .wb-sidebar-seg-btn:not(.active):hover,
+    .wb-bd-chart-seg-btn:not(.active):hover {
       background: var(--raised);
       color: var(--ink);
+    }
+
+    .wb-bd-chart-bar-row.is-clickable:hover .wb-bd-chart-fill {
+      opacity: 0.82;
+    }
+
+    .wb-bd-chart-dot.is-clickable:hover {
+      fill: var(--chart-1, var(--accent));
     }
 
     .wb-col-profile-chip:hover,
