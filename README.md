@@ -153,6 +153,14 @@ deliberately stops at ownership: an invoice is never named after its customer,
 because forty invoices share that name and a label that identifies nothing is
 worse than a key.
 
+### Views and pages
+
+Open **Views and pages** from the sidebar or command palette. Start with
+`invoice`, add the customer's name and filter on `status = issued and total > 500`.
+**Browse results** opens a matching invoice or follows its customer key to a
+page. Save the view in this browser or review **Copy definition** to share it
+in `tablewalk.json`. Replacing a personal view preserves its bookmark and pin.
+
 **Pages** go one step further: a composed view of one record — its fields,
 counts of what points at it, and lists of the rows themselves — laid out in
 sections you arrange. Every table gets a suggested page for free; **Copy layout**
@@ -161,6 +169,12 @@ dragged into order, fields dragged into groups, and a to-one reference pulled
 in as its own block of fields. Values on a page render through the same module
 the record view uses, so a page you build never reads worse than the record it
 was built from.
+
+On an invoice list, **Count matching rows** and **Sum matching rows** copy
+the filter into independent metrics. Format the sum as money, group all
+invoices by status with **+ Breakdown**, and use **+ Timeline** for their
+history. Preview the page before saving it to the server. If another editor
+has saved a change, review their version or save your draft as a copy.
 
 Related lists sit in a tab strip rather than stacked down the page, and only
 the tab you open is fetched — six things pointing at a record is otherwise six
@@ -495,7 +509,7 @@ optional:
 }
 ```
 
-A **view** is a saved filter in the query language. A **page** is a composed
+A **view** is a query with selected columns, relationships and optional summaries. A **page** is a composed
 record — fields, counts and related lists — reached at `/{connection}/@page~id`.
 A **layout** is how the record view itself arranges one table, which used to be
 buildable only by clicking.

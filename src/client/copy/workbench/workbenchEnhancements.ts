@@ -4,7 +4,9 @@ import { defineMessages } from '@mistriwork/kit/client/messages.js';
 export const say = defineMessages({
   scopeAll: 'All',
   scopeTables: 'Tables',
-  scopeViews: 'Views',
+  scopeViews: 'SQL views',
+  openLibrary: 'Views and pages',
+  libraryHint: 'Compose a view, browse saved views or build a page',
   focusedScope: { one: 'Focused · {count} table', other: 'Focused · {count} tables' },
   filtersToggle: 'Filters',
   filtersToggleCount: 'Filters · {count}',

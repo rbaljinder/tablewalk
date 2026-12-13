@@ -6,18 +6,38 @@
  * which it does not offer. A page's plans, a record's references and a list's
  * saved filters are both products' (the engine's pageRoutes).
  */
-import { pagesPath, writeLayout, type StoredLayout } from '@mistriwork/engine/server/layouts.js';
+import { isDeepStrictEqual } from 'node:util';
+import { layoutsFor, pagesPath, writeLayout, type StoredLayout } from '@mistriwork/engine/server/layouts.js';
 import { normaliseView, styleFor } from '@mistriwork/engine/server/resourceReadHttp.js';
 import { runTool } from '../mcp.js';
 import { attributeWrites } from '@mistriwork/engine/host';
-import { PathError, compileView, explainView } from '@mistriwork/engine/shared/view.js';
-import { suggestPage } from '@mistriwork/engine/shared/page.js';
+import { PathError, compileView, explainView, parseViewQuery } from '@mistriwork/engine/shared/view.js';
+import { suggestPage, validatePage, type PageDef } from '@mistriwork/engine/shared/page.js';
 import type { PageHooks } from '@mistriwork/engine/server/http/pageRoutes.js';
 import { refuse, send } from '@mistriwork/engine/server/http/reply.js';
 import type { PostContext } from '@mistriwork/engine/server/http/context.js';
 
 /** The page routes in the database browser: a table's suggested page is the schema's, and its rules are the connection's. */
 export const BROWSER_PAGES: PageHooks = { suggested: (post, table) => suggestPage(post.schema, table) };
+
+// Serializing the file write alone would let two editors both pass the
+// comparison. All browser page writes, including legacy clients, queue here.
+let pageWrites = Promise.resolve();
+
+// The planner checks predicates when opening a record. Check them here too,
+// before a misspelling can break a shared page for other readers.
+function checkPage(schema: PostContext['schema'], page: PageDef) {
+  const checked = validatePage(schema, page);
+  if (checked.error) throw new Error(checked.error);
+  for (const section of checked.sections) {
+    if (section.kind !== 'timeline' && section.kind !== 'list' && section.kind !== 'metric' && section.kind !== 'breakdown') continue;
+    for (const source of section.kind === 'timeline' ? section.streams : [section]) {
+      if (!source.filter || !source.from) continue;
+      const [problem] = parseViewQuery(schema, source.from, source.filter).errors;
+      if (problem) throw new Error((section.title || source.from) + ' · ' + problem.message);
+    }
+  }
+}
 
 export async function authoringRoutes(post: PostContext, trusted = true): Promise<boolean> {
   const { res, path, body, schema, registry, connection } = post;
@@ -68,8 +88,35 @@ export async function authoringRoutes(post: PostContext, trusted = true): Promis
       send(res, 400, { error: 'A page must be an object, or null to remove it.' });
       return true;
     }
+    if (page && Object.hasOwn(body, 'expected')) {
+      try {
+        checkPage(schema, body.page as PageDef);
+      } catch (error) {
+        send(res, 400, { error: (error as Error).message });
+        return true;
+      }
+    }
     try {
-      await writeLayout(connection, id, page, pagesPath());
+      const path = pagesPath();
+      const write = pageWrites.then(async () => {
+        if (Object.hasOwn(body, 'expected')) {
+          const pages = await layoutsFor(connection, path);
+          const latest = Object.hasOwn(pages, id) ? pages[id] : null;
+          // Retrying an identical write after a lost acknowledgment is safe.
+          if (isDeepStrictEqual(latest, page)) return true;
+          if (!isDeepStrictEqual(latest, body.expected)) return false;
+        }
+        await writeLayout(connection, id, page, path);
+        return true;
+      });
+      pageWrites = write.then(
+        () => {},
+        () => {},
+      );
+      if (!(await write)) {
+        send(res, 409, { code: 'page_changed', error: 'Another editor changed or deleted this page. Your draft is still open.' });
+        return true;
+      }
     } catch (err) {
       send(res, 500, { error: `The pages file could not be written: ${(err as Error).message}` });
       return true;

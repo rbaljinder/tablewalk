@@ -43,7 +43,6 @@ import {
   shellQueryAll,
 } from '@mistriwork/kit/client/shellHost.js';
 import { barSpan, extentOf, formatChartNumber, valueScale } from '@mistriwork/ui/charts/core.js';
-import { computeColumnAggregates, formatResultExport } from '../shared/sqlScript.js';
 import { say } from './copy/workbench/workbenchEnhancements.js';
 import './workbenchEnhancements.css';
 
@@ -387,6 +386,7 @@ export function formatPaletteFindMatches(matches, tableNameOf, onOpen) {
 
 /**
  * @param {{
+ *   namedBookmark?: boolean;
  *   openShapeCheck: (tab?: import('./components/ShapeCheck.js').ShapeTab) => void;
  *   openAgentConsole?: () => void;
  *   openSql?: (sql?: string) => void;
@@ -394,7 +394,7 @@ export function formatPaletteFindMatches(matches, tableNameOf, onOpen) {
  *   registerQueryObserver?: (fn: (raw: string) => void) => void;
  * }} actions
  */
-export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, runQueryText, registerQueryObserver }) {
+export function initWorkbenchEnhancements({ namedBookmark, openShapeCheck, openAgentConsole, runQueryText, registerQueryObserver }) {
   let filtersCollapsed = Boolean(loadJson(FILTER_COLLAPSED_KEY, false));
   shellBody().classList.toggle('wb-filters-collapsed', filtersCollapsed);
   let bdChartOpen = Boolean(loadJson(BREAKDOWN_CHART_OPEN_KEY, true));
@@ -402,6 +402,11 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
   let bdChartState = { signature: '', kind: null, measure: null };
   /** @type {Promise<typeof import('./breakdownCharts.js')> | null} */
   let bdChartModPromise = null;
+  // The schema landing has no grid. Load the SQL row helpers only once a
+  // result table is visible, then rescan the current grid after the import.
+  /** @type {typeof import('../shared/sqlScript.js') | undefined} */
+  let gridTools;
+  let loadingGridTools = false;
 
   /* Recent multi-token queries & breakdowns in ⌘K, shared across sibling environments. */
   registerQueryObserver?.((raw) => {
@@ -445,6 +450,21 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
       },
     }));
   });
+
+  const library = () => void import('./components/ViewLibrary.js').then((m) => m.openLibrary());
+  addPaletteSource('places', () =>
+    shell().inApp() || !state.activeConnection
+      ? []
+      : [
+          {
+            kind: 'page',
+            label: say('openLibrary'),
+            detail: say('libraryHint'),
+            search: `${say('openLibrary')} ${say('libraryHint')}`,
+            run: library,
+          },
+        ],
+  );
 
   /* Live cross-table record search in Workbench Cmd+K via MCP `find` (Mistri 1.14 registerPaletteRecordSearch). */
   registerPaletteRecordSearch(async (query, signal) => {
@@ -507,9 +527,21 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     const filterInput = shellById('table-filter');
     if (!sidebar || !filterInput || shell().inApp()) {
       shellById('wb-sidebar-meta')?.remove();
+      shellById('wb-library')?.remove();
       return;
     }
     const tables = /** @type {Array<{ id: string; isView?: boolean }>} */ (state.schema?.tables ?? []);
+    const list = shellById('table-list');
+    if (list && tables.length && !shellById('wb-library')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.id = 'wb-library';
+      button.className = 'ghost';
+      button.textContent = say('openLibrary');
+      button.addEventListener('click', library);
+      list.insertAdjacentElement('beforebegin', button);
+    }
+    if (!tables.length) shellById('wb-library')?.remove();
     const viewCount = tables.filter((t) => Boolean(t.isView)).length;
     const tableCount = tables.length - viewCount;
     const activeConn = /** @type {Array<{ id: string; focused?: boolean }>} */ (state.connections ?? []).find(
@@ -847,6 +879,8 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
    * @param {string} tableName
    */
   const openCopyRowsPopover = (anchorEl, gridTable, tableName) => {
+    if (!gridTools) return;
+    const { formatResultExport } = gridTools;
     if (shellById('wb-copy-rows-popover')) {
       shellById('wb-copy-rows-popover')?.remove();
       return;
@@ -1690,7 +1724,15 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     const gridContainer = gridTable?.closest('.result-table') ?? gridTable?.closest('.grid-host') ?? null;
     const activeTableEntry = currentEntry();
     const activeTableId = typeof activeTableEntry?.table === 'string' ? activeTableEntry.table : null;
-    if (tabs && gridTable && gridTable.querySelector('thead th')) {
+    const gridReady = tabs && gridTable && gridTable.querySelector('thead th');
+    if (gridReady && !gridTools && !loadingGridTools) {
+      loadingGridTools = true;
+      void import('../shared/sqlScript.js').then((tools) => {
+        gridTools = tools;
+        scheduleSync();
+      });
+    }
+    if (gridReady && gridTools) {
       if (!shellById('wb-col-chooser-btn')) {
         const colBtn = document.createElement('button');
         colBtn.id = 'wb-col-chooser-btn';
@@ -1733,7 +1775,7 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
       }
 
       const { columns, rows } = extractVisibleGridData(gridTable);
-      const aggs = rows.length >= 2 ? computeColumnAggregates(columns, rows).slice(0, 4) : [];
+      const aggs = rows.length >= 2 ? gridTools.computeColumnAggregates(columns, rows).slice(0, 4) : [];
       const existingAgg = shellById('wb-grid-agg-footer');
       if (aggs.length > 0 && gridContainer) {
         const sig = `${activeTableId ?? ''}:${rows.length}:${aggs.map((a) => `${a.column}=${a.sum}`).join('|')}`;
@@ -2189,7 +2231,24 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
   }
   const portal = portalRoot() ?? shellBody();
   if (portal) {
-    new MutationObserver(() => enhanceColumnMenus()).observe(portal, { childList: true, subtree: true });
+    const pendingComposers = new WeakSet();
+    const enhanceComposer = () => {
+      const composer = portal.querySelector('.composer');
+      if (composer instanceof HTMLElement && composer.querySelector('.composer-bar') && !pendingComposers.has(composer)) {
+        pendingComposers.add(composer);
+        const entry = currentEntry();
+        const named = namedBookmark || (typeof entry?.tab === 'string' && entry.tab.startsWith('view:'));
+        namedBookmark = false;
+        void import('./composerTools.js').then((m) => {
+          if (composer.isConnected) m.attachComposer(composer, named);
+        });
+      }
+    };
+    new MutationObserver(() => {
+      enhanceColumnMenus();
+      enhanceComposer();
+    }).observe(portal, { childList: true, subtree: true });
+    enhanceComposer();
   }
   const tableList = shellById('table-list');
   if (tableList) {

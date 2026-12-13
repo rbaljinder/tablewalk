@@ -608,6 +608,34 @@ describe('saved pages, persisted like layouts', () => {
     assert.deepEqual((await get('/api/pages/saved')).json.pages, {});
   });
 
+  test('page edits compare against the loaded version inside the write queue', async () => {
+    const id = 'saved:customer:race';
+    const original = { id, name: 'First', base: 'customer', source: 'saved', sections: [{ kind: 'fields' }] };
+    const save = (page: unknown, expected: unknown) => post('/api/pages/save', { id, page, expected });
+    assert.equal((await save(original, null)).status, 200);
+    const invalid = await save(
+      {
+        ...original,
+        sections: [{ kind: 'list', from: 'invoice', path: 'customer_id', filter: 'missing_column > 500' }],
+      },
+      original,
+    );
+    assert.equal(invalid.status, 400);
+    assert.match(invalid.json.error, /missing_column/);
+    assert.deepEqual((await get('/api/pages/saved')).json.pages[id], original);
+    const edits = ['One', 'Two'].map((name) => ({ ...original, name }));
+    const results = await Promise.all(edits.map((page) => save(page, original)));
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+    assert.equal(results.find((r) => r.status === 409)?.json.code, 'page_changed');
+    const winner = edits[results.findIndex((r) => r.status === 200)];
+    assert.equal((await save(null, original)).status, 409);
+    assert.deepEqual((await get('/api/pages/saved')).json.pages[id], winner);
+    assert.equal((await save(winner, original)).status, 200);
+    assert.equal((await save(null, winner)).status, 200);
+    assert.equal((await save(original, winner)).status, 409);
+    assert.equal((await get('/api/pages/saved')).json.pages[id], undefined);
+  });
+
   test('a page with no id, or one that is not an object, is a 400', async () => {
     assert.equal((await post('/api/pages/save', { page: {} })).status, 400);
     assert.equal((await post('/api/pages/save', { id: 'x', page: 7 })).status, 400);

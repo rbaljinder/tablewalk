@@ -3,7 +3,9 @@ title: Pages, layouts and views
 description: Keep the work you build in tablewalk. Saved filters and views, record layouts, and pages that gather a record with everything around it.
 ---
 
-Keep what you build in tablewalk: a filter under a name, a view across tables, a record laid out the way you read it, or a page.
+Open **Views and pages** in the Workbench sidebar or search for it with **⌘K** or **Ctrl+K**. Choose a starting table to compose a view, build a page, or open a suggested page. Search by name or table to find work you already saved.
+
+Use a **view** to find records across tables. Use a **page** to see what matters about one record. For example, start with a list of large invoices, then open a customer to compare that invoice with the rest of their history.
 
 ## Saved filters
 
@@ -11,13 +13,32 @@ A query on a table can be kept under a name. Click **+ Save this filter** beside
 
 ## Views
 
-A view is one row per record of a table, with columns from any table it points at, and counts or sums of the rows that point back at it. Open **Views…** from the `···` menu: choose the table to start from, **Add** a related table to bring in its fields, tick the fields you want, count or summarize a child table, and write a `where` in the [query language](/docs/query/). **SQL** shows the statement the view compiles to, and **Save** keeps it in this browser.
+A view keeps one row per record of its starting table. Add fields from a parent, such as a customer’s name, or summarize children, such as the number of lines on an invoice. The database stays unchanged.
+
+### Find large invoices
+
+1. Choose `invoice` in **Views and pages** and click **Compose view**.
+2. Add `customer` under **Related tables**. Select the customer’s `name` and the invoice’s `id`, `total`, and `invoice_date`.
+3. Enter `status = issued and total > 500` in **where**. Click the **total** heading to sort the largest amounts first. **SQL** shows the generated statement.
+4. Choose **Browse results**. **Open record** goes to the invoice. **Open page** shows its page, and **customer page** follows the customer reference. Use Back to return to the composer.
+
+![Invoice view showing customer names, three matching invoices, and Browse results](/shots/view-composer.webp)
+
+Browsing runs the view with the keys needed for navigation. A customer name can occur more than once. Tablewalk follows the declared relationship and only offers a target when it can identify the whole key. A missing customer leaves the invoice in the result.
+
+### Save and share a view
+
+**Save** keeps a personal view in this browser. **Save as…** creates a copy. Replacing an existing name asks first and keeps the bookmark and pin. A view from a configuration file stays in that file when you save a personal copy.
+
+If another tab has saved a newer version, Tablewalk keeps your edits open. Use **Save as…** with a different name to keep both versions, or reload to see the saved version.
+
+For teammates, choose **Copy definition**, review the filter values, and merge the entry into the `views` array in [tablewalk.json](/docs/connections/). A personal bookmark needs the original browser’s saved view. An unsaved view URL can contain query text, so check it before sharing.
 
 A view in a config file is one line of the query language:
 
 ```json
-{ "views": [{ "name": "Unpaid, biggest first", "connection": "demo",
-              "text": "invoice show id, total, status, customer_id.name as customer where status != paid sort total desc limit 50" }] }
+{ "views": [{ "name": "Large issued invoices", "connection": "demo",
+              "text": "invoice show id, customer_id, customer_id.name as customer, total, invoice_date where status = issued and total > 500 sort total desc limit 50" }] }
 ```
 
 ## Record layouts
@@ -33,6 +54,24 @@ A page gathers one record with what surrounds it: its fields, figures and relate
 ![The customer page for Harbour Freight: its fields, then its invoices](/shots/page.webp?v=6)
 
 tablewalk suggests a page for any table. **Copy layout** starts your own copy of it, and on a saved page **Layout** changes it. The star pins a page to the home screen.
+
+### Build a customer review page
+
+Start with **Open suggested page** for `customer`, choose a customer, and click **Copy layout**. Name the page **Customer review**.
+
+1. Use the invoice list or add one with **+ List**. In **Filter rows**, enter `status = issued and total > 500`.
+2. Choose **Count matching rows** and **Sum matching rows**. Select `total` for the sum and set its **Format** to **Money**. Both measures copy the filter and count all matching rows, even if the list only displays ten. Later edits to each filter are independent.
+3. Add **+ Count** for the same invoice relationship. Leave this filter empty and label it **All invoices**.
+4. Add **+ Breakdown** for invoices and group by `status`. Add **+ Timeline** for invoices, using `invoice_date` for the date, `id` for the text, and `status` for the badge.
+5. Choose **Preview** to check the page at desktop and phone widths. **Save** makes it available to other browsers on this server. **Copy as JSON** gives you a definition for version control.
+
+![Harbour Freight customer review with two invoices, one matching invoice worth $627.95, a breakdown by status and an invoice timeline](/shots/customer-review.webp)
+
+In this sample, Harbour Freight has two invoices. Only one matches the filter, so the amount is $627.95. Selecting a different customer runs the same sections for that customer.
+
+### When two people edit a page
+
+If another editor changes or deletes a page after you open it, your draft stays open. **Review latest** shows what the server has now. **Save a copy** gives your version a separate page and leaves the other editor’s work intact. You can also copy the JSON before closing the editor.
 
 ## Where it is kept
 

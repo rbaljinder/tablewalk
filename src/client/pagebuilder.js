@@ -19,7 +19,9 @@
  */
 import { createElement } from 'react';
 import { api, findTable, go, pageView, state, toast } from '@mistriwork/kit/client/core.js';
-import { deletePage, savePage } from '@mistriwork/kit/client/savedPages.js';
+import { loadSavedPages } from '@mistriwork/kit/client/savedPages.js';
+import { forgetPages } from '@mistriwork/kit/client/page.js';
+import { ownedBy } from '@mistriwork/kit/client/requestIdentity.js';
 import { promptFor } from '@mistriwork/kit/client/prompt.js';
 import { mount, unmount } from '@mistriwork/kit/client/components/mount.js';
 import { surfaceOf } from '@mistriwork/kit/client/surfaces.js';
@@ -99,6 +101,16 @@ export async function openBuilder(page, { onSaved, onDeleted, recoveryId, record
   const requireCurrent = () => {
     if (!current()) throw new Error(say('theConnectionOrEditor'));
   };
+  // Use the exact definition the editor opened, even if another tab has
+  // refreshed the mirror in the meantime. A new id must still be unused.
+  const persist = async (id, value) => {
+    requireCurrent();
+    const expected = !derived && !recoveryId && id === page.id ? page : null;
+    await api('/api/pages/save', { ...ownedBy(connection), id, page: value, expected }, AbortSignal.timeout(30000));
+    if (owner !== sessionIdentity() || connection !== state.activeConnection) return;
+    await loadSavedPages();
+    if (owner === sessionIdentity() && connection === state.activeConnection) forgetPages();
+  };
   const recovery = pageDraftRecovery(connection, recoveryId ? { ...page, id: recoveryId } : page);
   const initial = JSON.stringify(draft);
   mount(
@@ -120,9 +132,15 @@ export async function openBuilder(page, { onSaved, onDeleted, recoveryId, record
       onClose: () => {
         if (current()) closeBuilder();
       },
+      onReview: async () => {
+        requireCurrent();
+        const { pages } = await api('/api/pages/saved');
+        requireCurrent();
+        return pages[page.id] ?? null;
+      },
       onSave: async (saved) => {
         requireCurrent();
-        await savePage(saved, connection);
+        await persist(saved.id, saved);
         if (owner !== sessionIdentity()) return;
         recovery.clear();
         if (!current()) return;
@@ -132,7 +150,7 @@ export async function openBuilder(page, { onSaved, onDeleted, recoveryId, record
       },
       onDelete: async (original) => {
         requireCurrent();
-        await deletePage(original.id, connection);
+        await persist(original.id, null);
         if (owner !== sessionIdentity()) return;
         recovery.clear();
         if (!current()) return;

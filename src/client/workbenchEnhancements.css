@@ -1,4 +1,5 @@
 @layer theme {
+  #wb-library {text-align:left;justify-content:flex-start;font-size:var(--text-sm);margin:var(--space-2) var(--space-3);flex:none;}
   /* ---------- single-line inline filter chip bar (Workbench table room) ---------- */
 
   body:not(.app-mode) .grid-host + .host-contents > .applist-filterbar {

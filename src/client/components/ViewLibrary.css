@@ -1,0 +1,180 @@
+@layer theme {
+  .tw-library {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--surface);
+    color: var(--ink);
+    max-height: 90dvh;
+    overflow: auto;
+  }
+  .tw-library header,
+  .tw-start,
+  .tw-view-actions,
+  .tw-start label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .tw-library h2,
+  .tw-library h3,
+  .tw-library p {
+    margin: 0;
+  }
+  .tw-library header h2 {
+    margin-right: auto;
+    font-size: var(--text-lg);
+  }
+  .tw-start,
+  .tw-view-actions {
+    padding: var(--space-3);
+    background: var(--ground);
+    font-size: var(--text-sm);
+  }
+  .tw-library select,
+  .tw-library input {
+    border: 1px solid var(--line-control);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: inherit;
+    padding: var(--space-2);
+    font: inherit;
+    max-width: 100%;
+  }
+  .tw-library .tw-start label {
+    flex: 1 1 13rem;
+    min-width: 0;
+  }
+  .tw-start select {
+    flex: 1;
+    min-width: 6rem;
+  }
+  .tw-shelves {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--space-4);
+    overflow: auto;
+    min-height: 7rem;
+  }
+  .tw-shelves section {
+    min-width: 0;
+  }
+  .tw-shelves h3,
+  .tw-shelves p,
+  .tw-place span,
+  .tw-library p,
+  .tw-view-actions span {
+    font-size: var(--text-sm);
+    color: var(--ink-muted);
+  }
+  .tw-shelves h3 {
+    margin-bottom: var(--space-2);
+  }
+  .tw-library .tw-place {
+    display: flex;
+    width: 100%;
+    align-items: flex-start;
+    flex-direction: column;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+    padding: var(--space-3);
+    margin-bottom: var(--space-2);
+  }
+  .tw-results {
+    overflow: auto;
+    min-height: 9rem;
+  }
+  .tw-results table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .tw-results :is(th, td) {
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+    padding: var(--space-2);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+  .tw-results th {
+    position: sticky;
+    top: 0;
+    background: var(--ground);
+  }
+  .tw-results button {
+    margin-right: var(--space-1);
+    font-size: var(--text-xs);
+    color: var(--accent);
+  }
+  .tw-view-actions {
+    border-bottom: 1px solid var(--line);
+    padding: var(--space-2) var(--space-4);
+  }
+  .tw-view-actions span {
+    margin-right: auto;
+  }
+  .tw-view-actions button:last-child {
+    background: var(--accent);
+    color: var(--on-accent, white);
+  }
+  .composer.tw-view-missing
+    :is(.composer-main, .composer-body, .composer-bar-actions button:not(.composer-close), .tw-view-actions button:disabled) {
+    display: none;
+  }
+  .tw-view-missing .tw-view-actions span {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  @media (max-width: 760px) {
+    .composer .composer-bar {
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      padding: var(--space-2);
+    }
+    .composer .composer-name {
+      max-width: none;
+    }
+    .composer .composer-bar-actions {
+      width: 100%;
+      margin: 0;
+      gap: var(--space-1);
+      flex-wrap: wrap;
+    }
+    .composer .composer-bar-actions button,
+    .tw-view-actions button {
+      font-size: var(--text-xs);
+      padding: var(--space-2);
+    }
+    .composer .composer-on {
+      display: none;
+    }
+    .composer .composer-close {
+      margin-left: auto;
+    }
+    .tw-view-actions {
+      padding: var(--space-2);
+      gap: var(--space-1);
+    }
+    .tw-view-actions span {
+      flex-basis: 100%;
+      font-size: var(--text-xs);
+    }
+    .composer .composer-body {
+      display: block;
+      overflow: auto;
+    }
+    .composer .composer-side {
+      width: auto;
+      max-height: none;
+      overflow: visible;
+    }
+    .composer .composer-main {
+      overflow: visible;
+    }
+    .composer .composer-preview {
+      min-height: 15rem;
+    }
+  }
+}
