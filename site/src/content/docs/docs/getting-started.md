@@ -3,7 +3,11 @@ title: Getting started
 description: Try tablewalk with a sample database, follow a customer to an invoice, then open your own database or export.
 ---
 
-[Try the sample database in your browser](/#demo) with no setup. You can follow linked rows, edit a Tablewalk query or switch to SQL. For the full app, start the demo locally. You’ll need **Node.js 24.22.1 or newer** for the command line. The [desktop app](/docs/desktop/) includes its own runtime.
+[Try the sample database in your browser](/#demo) with no setup. Use **Full screen** to expand the demo. Select a row to open the record, follow a linked field to its parent, or choose a table under **Related** to see the rows that point back to it. **Rows** returns to the list. **Back** retraces your steps.
+
+The browser demo runs a read-only copy of SQLite on your device. Tablewalk queries can page through the sample tables. SQL and grouped results show up to 120 rows and let you inspect the returned fields.
+
+For the full app, start the demo locally. You’ll need **Node.js 24.22.1 or newer** for the command line. The [desktop app](/docs/desktop/) includes its own runtime.
 
 ## Start the demo
 
