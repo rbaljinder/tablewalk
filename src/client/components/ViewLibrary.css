@@ -127,7 +127,47 @@
     color: var(--ink);
     font-weight: 600;
   }
+  .composer .composer-preview .composer-errors {
+    position: static;
+    overflow-wrap: anywhere;
+  }
   @media (max-width: 760px) {
+    /* Give the selected values the full row before its actions. */
+    .tw-results thead {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+    .tw-results tbody tr {
+      display: flex;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--line);
+      padding-block: var(--space-2);
+    }
+    .tw-results td {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      min-width: 0;
+      border: 0;
+    }
+    .tw-results td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      color: var(--ink-muted);
+      font-size: var(--text-xs);
+    }
+    .tw-results td:first-child {
+      flex-basis: 100%;
+      order: 1;
+      padding-block: var(--space-1);
+    }
+    .tw-results td span {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: var(--space-1);
+    }
     .composer .composer-bar {
       flex-wrap: wrap;
       gap: var(--space-2);

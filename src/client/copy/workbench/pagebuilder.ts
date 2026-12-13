@@ -2,6 +2,7 @@
 import { defineMessages } from '@mistriwork/kit/client/messages.js';
 
 export const say = defineMessages({
+  continue: 'Continue',
   newPage: 'New page',
   theConnectionOrEditor: 'The connection or editor changed. Reopen the page before saving changes.',
   thisServer: 'this server / {label}',

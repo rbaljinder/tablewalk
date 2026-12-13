@@ -236,6 +236,19 @@ test.describe('when the only connection will not open', () => {
 });
 
 test.describe('the tour', () => {
+  test('the first card and both controls stay on screen at phone widths', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/' + DEMO);
+    const card = page.locator('.tour-card');
+    await expect(card).toBeVisible();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const control of [card, card.getByRole('button', { name: 'Skip' }), card.getByRole('button', { name: 'Next' })]) {
+        await expect(control).toBeInViewport({ ratio: 0.99 });
+      }
+    }
+  });
+
   test('opens once on a first visit, and remembers being dismissed', async ({ page }) => {
     await page.goto(`/${DEMO}`);
 

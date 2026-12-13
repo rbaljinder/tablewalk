@@ -252,3 +252,72 @@ test('switching configured views keeps the row limit, preview request and query 
     text,
   });
 });
+
+test('closing results keeps the draft and returns focus to Browse results', async ({ page }) => {
+  await page.goto('/' + DEMO + '/customer!view');
+  const composer = page.getByRole('dialog', { name: 'View composer' });
+  const filter = composer.getByLabel('Filter', { exact: true });
+  await expect(filter).toHaveAttribute('placeholder', 'credit_limit > 500');
+  await filter.fill((await filter.getAttribute('placeholder'))!);
+  const count = composer.getByRole('button', { name: 'Count', exact: true }).first();
+  await count.click();
+  await expect(composer.locator('.composer-preview tbody')).toContainText('Harbour Freight');
+  const browse = composer.getByRole('button', { name: 'Browse results', exact: true });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const method of ['Escape', 'Close']) {
+      await browse.click();
+      const results = page.getByRole('dialog', { name: /Browse results/ });
+      await expect(results.locator('tbody')).toContainText('Harbour Freight');
+      await expect(results.getByRole('button', { name: 'Open record, row 1', exact: true })).toBeVisible();
+      if (width === 390) {
+        const box = results.locator('.tw-results');
+        expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      }
+      if (method === 'Escape') await page.keyboard.press('Escape');
+      else await results.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(results).toHaveCount(0);
+      await expect(composer).toBeVisible({ timeout: 2500 });
+      await expect(browse).toBeFocused();
+      await expect(filter).toHaveValue('credit_limit > 500');
+      await expect(composer.locator('.composer-preview thead')).toContainText(/count/i);
+    }
+  }
+});
+
+test('phone grids reserve room for values and remember a filter preference', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, DEMO, 'invoice');
+  const toggle = page.locator('#wb-filter-toggle');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  const footer = page.locator('#wb-grid-agg-footer');
+  await expect(footer).toContainText('total');
+  await expect(footer).not.toContainText(/id:|sold_by:/);
+  await toggle.click();
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('new page naming continues to a draft and the preview fits a phone', async ({ page }) => {
+  await open(page, DEMO, 'customer');
+  await page.getByRole('button', { name: 'Views and pages' }).click();
+  await page.getByRole('button', { name: 'New page', exact: true }).click();
+  const name = page.getByRole('textbox', { name: 'Name', exact: true });
+  await name.fill('Phone review');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  const editor = page.locator('.pb');
+  await expect(editor.getByLabel('Page name')).toHaveValue('Phone review');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await editor.getByRole('button', { name: 'Preview', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: 'Unsaved page preview' });
+  await expect(preview.getByRole('button', { name: 'Mobile', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const scroll = preview.locator('.page-preview-scroll');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => scroll.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  await preview.getByRole('button', { name: 'Desktop', exact: true }).click();
+  await expect(preview).toContainText('1280px');
+  await preview.getByRole('button', { name: 'Close preview', exact: true }).click();
+  await expect(editor.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+});

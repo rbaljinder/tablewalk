@@ -44,15 +44,26 @@ function Frame({ title, children, onDone }: { title: string; children: React.Rea
     };
   }, []);
   return (
-    <Modal ref={modal} className="tw-library" ariaLabel={title} size="xl" onClose={() => onDone()}>
-      <header>
-        <h2>{title}</h2>
-        <button type="button" className="ghost" aria-label={say('close')} onClick={() => modal.current?.close()}>
-          ×
-        </button>
-      </header>
-      {children}
-    </Modal>
+    // The kit also listens for Escape on document to leave the composer.
+    // Consume it at the dialog boundary, including events from its portal.
+    <div
+      className="host-contents"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+        event.stopPropagation();
+        if (!event.defaultPrevented) modal.current?.close();
+      }}
+    >
+      <Modal ref={modal} className="tw-library" ariaLabel={title} size="xl" onClose={() => onDone()}>
+        <header>
+          <h2>{title}</h2>
+          <button type="button" className="ghost" aria-label={say('close')} onClick={() => modal.current?.close()}>
+            ×
+          </button>
+        </header>
+        {children}
+      </Modal>
+    </div>
   );
 }
 
@@ -229,16 +240,21 @@ function Results({ schema, connection, onDone, view }: Props & { view: ViewDef }
                     const key = targetKey(t, data.resolved, row);
                     if (!key) return [];
                     const multiple = plan.targets.some((other) => other !== t && other.table === t.table);
+                    const action = t.via ? say('relatedPage', { table: t.table }) + (multiple ? ' · ' + t.via : '') : say('openPage');
+                    const rowAction = (label: string) => say('rowAction', { label, number: index + 1 });
                     return (
                       <span key={t.via}>
                         {!t.via && (
-                          <button className="ghost" onClick={() => void open(t.table, key, false)}>
+                          <button
+                            className="ghost"
+                            aria-label={rowAction(say('openRecord'))}
+                            onClick={() => void open(t.table, key, false)}
+                          >
                             {say('openRecord')}
                           </button>
                         )}
-                        <button className="ghost" onClick={() => void open(t.table, key, true)}>
-                          {t.via ? say('relatedPage', { table: t.table }) : say('openPage')}
-                          {t.via && multiple ? ' · ' + t.via : ''}
+                        <button className="ghost" aria-label={rowAction(action)} onClick={() => void open(t.table, key, true)}>
+                          {action}
                         </button>
                       </span>
                     );
@@ -247,7 +263,9 @@ function Results({ schema, connection, onDone, view }: Props & { view: ViewDef }
                     <tr key={index}>
                       <td>{targets.length ? targets : say('noKey')}</td>
                       {visible.map((c) => (
-                        <td key={c.name}>{String(row[c.name] ?? '—')}</td>
+                        <td key={c.name} data-label={c.name}>
+                          {String(row[c.name] ?? '—')}
+                        </td>
                       ))}
                     </tr>
                   );

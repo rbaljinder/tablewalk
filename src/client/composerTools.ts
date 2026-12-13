@@ -118,7 +118,22 @@ export function attachComposer(root: HTMLElement, initialBookmark = false) {
     const label = missing ? say('missing') : !id ? say('unsaved') : original ? say('localOnly') : say('fromConfig');
     if (scope.textContent !== label) scope.textContent = label;
     root.classList.toggle('tw-view-missing', missing);
-    browse.disabled = share.disabled = missing || busy;
+    // Keep the opener focusable while a modal owns focus. The busy guard in
+    // run prevents re-entry and the modal can return focus on dismissal.
+    browse.disabled = share.disabled = missing;
+    for (const button of [browse, share]) button.setAttribute('aria-disabled', String(missing || busy));
+    // The kit's fixed invoice example is invalid on other tables. Check
+    // examples against the current schema, including on base changes.
+    const field = root.querySelector<HTMLInputElement>('.composer-query');
+    const table = currentEntry()?.table;
+    if (field && table && field.dataset.twBase !== table) {
+      field.dataset.twBase = table;
+      const example = table === 'invoice' ? say('invoiceExample') : table === 'customer' ? say('customerExample') : '';
+      field.placeholder =
+        example && !textToView(state.schema, table + ' where ' + example).errors.length ? example : say('filterPlaceholder');
+      const hint = root.querySelector('.composer-filter .composer-hint');
+      if (hint) hint.textContent = say('filterHint');
+    }
     // React's uncontrolled limit input keeps the previous number when
     // selecting a different definition. It must agree with the next preview.
     const rows = root.querySelector<HTMLInputElement>('.composer-limit');

@@ -3,7 +3,7 @@ import { ownedBy } from '@mistriwork/kit/client/requestIdentity.js';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { api, findTable, keyOf, labelPath, primaryKey, rowLabel, state } from '@mistriwork/kit/client/core.js';
+import { api, findTable, keyOf, labelPath, primaryKey, rowLabel, state, viewportSize } from '@mistriwork/kit/client/core.js';
 import { pathEqualityFilter } from '@mistriwork/kit/client/resourceRequests.js';
 import type { TableMeta } from '@mistriwork/engine/shared/schema.js';
 import type { PageDef } from '@mistriwork/engine/shared/page.js';
@@ -24,11 +24,22 @@ interface PagePreviewProps extends PagePreviewContext {
 }
 
 export function PagePreview({ onClose, ...props }: PagePreviewProps) {
-  const [width, setWidth] = useState(1280);
+  const [width, setWidth] = useState(() => (viewportSize().width <= 640 ? 390 : 1280));
+  const [density] = useState(() => Number(getComputedStyle(shellRoot()).zoom) || 1);
+  const [available, setAvailable] = useState(390);
+  const frameWidth = width === 390 ? Math.min(width, available) : width;
   const [target, setTarget] = useState<HTMLElement | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  // The iframe cancels the shell's density zoom. Measure the space inside
+  // the dialog in the iframe's units so the mobile preset always fits.
+  useEffect(() => {
+    const el = frame.current?.parentElement;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setAvailable(Math.floor(entry.contentRect.width * density)));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [density]);
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }));
-  const [density] = useState(() => Number(getComputedStyle(shellRoot()).zoom) || 1);
   useEffect(
     () => () => {
       client.clear();
@@ -84,7 +95,7 @@ export function PagePreview({ onClose, ...props }: PagePreviewProps) {
             </button>
           ))}
         </div>
-        <span className="note">{say('pxUnsavedReadOnly', { width })}</span>
+        <span className="note">{say('pxUnsavedReadOnly', { width: frameWidth })}</span>
         <button type="button" className="ghost" aria-label={say('closePreview')} onClick={onClose}>
           {say('common.close')}
         </button>
@@ -95,7 +106,11 @@ export function PagePreview({ onClose, ...props }: PagePreviewProps) {
             ref={frame}
             title={say('pageLayoutPreview')}
             className="page-preview-frame"
-            style={{ width, zoom: 1 / density, height: `calc(100% * ${density})` }}
+            style={{
+              width: frameWidth,
+              zoom: 1 / density,
+              height: `calc(100% * ${density})`,
+            }}
             onLoad={prepare}
             srcDoc={say('doctypeHtmlHtmlHead')}
           />
