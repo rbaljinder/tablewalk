@@ -21,7 +21,7 @@ export default defineConfig({
       plugins: [starlightLinksValidator({ errorOnRelativeLinks: false })],
       title: 'tablewalk',
       description:
-        'Explore relational databases locally, follow foreign keys in both directions, and connect coding agents over MCP. Read-only by default.',
+        'Browse SQLite, PostgreSQL, MySQL and MariaDB, DuckDB, SQL Server, and ClickHouse locally. Follow foreign keys, query files and REST APIs, or connect agents with MCP.',
       favicon: '/assets/favicon.svg',
       logo: { light: './src/assets/mark-light.svg', dark: './src/assets/mark-dark.svg' },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/rbaljinder/tablewalk' }],
@@ -51,6 +51,7 @@ export default defineConfig({
       },
       editLink: { baseUrl: 'https://github.com/rbaljinder/tablewalk/edit/main/site/' },
       components: {
+        ThemeProvider: './src/components/ThemeProvider.astro',
         Header: './src/components/Header.astro',
         Hero: './src/components/Hero.astro',
         MarkdownContent: './src/components/MarkdownContent.astro',

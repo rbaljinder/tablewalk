@@ -20,7 +20,13 @@ test('the guided walk follows live demo rows through a customer, invoice and pro
   assert.deepEqual(purchases.rows.flat(), [1765, 1897]);
 });
 
-test('the breakdown and editable SQL agree with the product tour', () => {
+test('the chart and editable SQL agree with the product tour', () => {
+  const countries = query('invoice sum total as billed, count by customer_id.country_code.name as country sort billed desc');
+  assert.deepEqual(countries.rows[0], ['India', 792637, 72]);
+  assert.deepEqual(sql(countries.sql).rows, countries.rows);
+});
+
+test('the invoice counts cover all four statuses', () => {
   const counts = query('invoice count by status');
   assert.deepEqual(Object.fromEntries(counts.rows), { draft: 102, issued: 233, paid: 536, void: 36 });
   assert.deepEqual(sql(counts.sql).rows, counts.rows);

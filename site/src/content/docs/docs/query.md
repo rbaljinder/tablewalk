@@ -99,20 +99,23 @@ A date phrase is a window, so `invoice_date = last 30 days` keeps the rows insid
 
 ## Breakdowns
 
-`by` turns a query into counts and sums by something, the `GROUP BY` question:
+Use `by` to group rows and calculate a count, sum, or average for each group. Try these examples in the [browser demo](/#demo).
 
 ```text
 invoice count by status
 invoice count, sum total as billed by month invoice_date sort billed desc limit 12
-invoice sum total by customer_id.country_code.name as country
+invoice sum total as billed, count by customer_id.country_code.name as country sort billed desc
 ```
 
-- Measures: `count`, `count distinct <column>`, `sum`, `avg`, `min` and `max`, several at once with commas.
-- A date can be grouped by `day`, `month`, `quarter` or `year`.
-- Up to three things to group by, and a path works as one of them.
-- Toggle **Chart** in the breakdown header to switch between horizontal **Bar**, **Line** (auto-selected for time buckets), and **Donut** views, pick any numeric measure, and click any bar, point, or slice to drill down into the matching rows.
+The third query follows each invoice to its customer and then to the customer’s country. India appears first in the demo, with 792,637 billed across 72 invoices.
 
-![Interactive breakdown bar chart grouping invoice totals by country via foreign-key path, with Bar, Line, and Donut toggles and live share readout](/shots/breakdown-charts.webp?v=1)
+- Combine `count`, `count distinct <column>`, `sum`, `avg`, `min`, and `max` by separating measures with commas.
+- Group dates by `day`, `month`, `quarter`, or `year`.
+- Group by up to three columns or paths.
+
+In the full app, select **Chart** and choose a numeric measure. Switch between **Bar**, **Line**, and **Donut** views. Time groups start in **Line** view. Click a bar, point, or slice to see the rows behind it.
+
+![Bar chart of invoice totals by country with the amount billed and invoice count for each country](/shots/breakdown-charts.webp?v=2)
 
 ## When it cannot say it
 

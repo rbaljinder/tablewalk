@@ -59,6 +59,7 @@ To open your own data, replace `--demo` with a file path or connection URL. Conn
 | Parquet file or directory | `npx tablewalk ./events.parquet` |
 | SQL Server | `npx tablewalk mssql://user@host/db` |
 | ClickHouse | `npx tablewalk clickhouse://host:8123/db` |
+| [REST API with an OpenAPI 3 spec](/docs/connections/#an-api-instead-of-a-database) | `npx tablewalk --openapi ./spec.json --api-token-env API_TOKEN` |
 | Environment variable | `npx tablewalk --db "$DATABASE_URL"` |
 | [Multiple connections](/docs/connections/) | `npx tablewalk --config team.json` |
 

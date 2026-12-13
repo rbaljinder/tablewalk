@@ -1,0 +1,16 @@
+---
+import StarlightThemeProvider from '@astrojs/starlight/components/ThemeProvider.astro';
+---
+
+<!-- Initialize before Starlight paints the page or hydrates either theme picker.
+     An empty string is a saved Auto choice, so only initialize a missing key. -->
+<script is:inline>
+  try {
+    if (localStorage.getItem('starlight-theme') === null) {
+      localStorage.setItem('starlight-theme', 'light');
+    }
+  } catch {
+    document.documentElement.dataset.theme = 'light';
+  }
+</script>
+<StarlightThemeProvider />

@@ -2,40 +2,53 @@
 import { Icon, Tabs, TabItem } from '@astrojs/starlight/components';
 import CopyCode from './CopyCode.astro';
 
+const demoSize = { width: 2040, height: 1350 };
+const workbenchSize = { width: 1280, height: 800 };
 const views = [
   {
     tab: 'Queries', title: 'Filter in one line.',
     text: 'Start with a table, then add conditions and a sort order. This query puts the largest invoices first. Follow a foreign key with a dot to filter on a customer’s country. Select SQL to inspect the statement that runs.',
     example: 'invoice total >= 500 sort total desc',
-    image: 'query.webp?v=7', alt: 'Invoice grid with an active total filter and descending sort',
+    size: demoSize, image: 'query.webp?v=7', alt: 'Invoice grid with an active total filter and descending sort',
     link: '/docs/query/', action: 'Learn the query language',
   },
   {
     tab: 'Records', title: 'See what points to a row.',
     text: 'An invoice stores a customer ID. Open that customer and the Related panel shows all six invoices and three work orders. Follow any link, then go back to the exact filter you left.',
     example: 'customer name = "Harbour Freight"',
-    image: 'record.webp?v=7', alt: 'Harbour Freight with invoices beneath the record and counts in Related',
+    size: demoSize, image: 'record.webp?v=7', alt: 'Harbour Freight with invoices beneath the record and counts in Related',
     link: '/docs/browsing/#a-record', action: 'Browse related records',
   },
   {
-    tab: 'Charts', title: 'Go from a count to the rows.',
-    text: 'Group the sample invoices by status. Of the 907 invoices, 536 are paid. In the app, click the paid bar to see those rows, then export the matches to Excel, CSV, or JSON.',
-    example: 'invoice count by status',
-    image: 'chart.webp?v=1', alt: 'Bar chart showing 102 draft, 233 issued, 536 paid, and 36 void invoices',
+    tab: 'Search', title: 'Find a record by name.',
+    text: 'Press ⌘K or Ctrl+K in the app and type Harbour. Matching rows appear as you type, even if you don’t know which table to open. Try an email address or UUID, too.',
+    image: 'palette-records.webp?v=1', alt: 'Command palette showing customers whose names include Harbour, with the table and row ID for each match',
+    link: '/docs/browsing/#search-across-tables', action: 'Search across tables',
+  },
+  {
+    tab: 'Charts', title: 'Which country was billed the most?',
+    text: 'Follow each invoice to its customer and group the totals by country. In the app, switch between bar, line, and donut charts. Click a bar to open the invoices behind that total.',
+    example: 'invoice sum total as billed, count by customer_id.country_code.name as country sort billed desc',
+    size: demoSize, image: 'breakdown-charts.webp?v=2', alt: 'Invoice totals by country with India first at 792,637 across 72 invoices',
     link: '/docs/query/#breakdowns', action: 'Build a breakdown',
   },
   {
     tab: 'SQL', title: 'Keep reports in SQL files.',
-    text: 'Open a folder of .sql files, complete column names from your schema, and bind parameters without editing a statement. Run a saved report from the workbench, the CLI, or an agent.',
+    text: 'Open a folder of .sql files and set parameters like :status without editing the query. Download the results as an Excel workbook (.xlsx) or a CSV file.',
     example: 'SELECT id, total FROM invoice WHERE status = :status ORDER BY total DESC LIMIT 20',
     image: 'sql.webp?v=6', alt: 'SQL workbench with a folder of reports, named parameters, and query results',
     link: '/docs/browsing/#sql-workbench-and-sql-workspaces', action: 'Open the SQL workbench',
   },
   {
-    tab: 'Diagnostics', title: 'Find the missing index.',
-    text: 'A slow walk from customer to invoice can point to an unindexed foreign key. Check the schema for missing indexes, inspect live scans and pool usage, and review suggested SQL before changing anything.',
-    example: 'npx tablewalk ./app.db --lint',
-    image: 'shapecheck.webp?v=6', alt: 'Schema checks with unindexed foreign keys and suggested CREATE INDEX statements',
+    tab: 'Plans', title: 'See how a query runs.',
+    text: 'Choose Explain to find scans, index lookups, and sorts. Here SQLite scans the invoices and looks up each customer by primary key. The final step sorts the results.',
+    image: 'explain.webp?v=1', alt: 'SQL workbench showing three steps in a SQLite query plan, including a scan and a primary key lookup',
+    link: '/docs/browsing/#read-a-query-plan', action: 'Read a query plan',
+  },
+  {
+    tab: 'Health', title: 'Why are reads waiting?',
+    text: 'All eight read connections are busy and three requests are waiting. Open Check the shape to inspect the queue, timeouts, and pool usage alongside index and scan health.',
+    image: 'pool-health.webp?v=1', alt: 'Connection pool diagnostics showing eight read connections in use, three waiting requests, and one timeout',
     link: '/docs/browsing/#checking-the-shape-live-health-and-join-paths', action: 'Check database health',
   },
   {
@@ -55,7 +68,7 @@ const views = [
       <TabItem label={view.tab}>
         <div class="split feature">
           <div class="shot">
-            <img src={`/shots/${view.image}`} alt={view.alt} width="1360" height="900" loading={view === views[0] ? 'eager' : 'lazy'} />
+            <img src={`/shots/${view.image}`} alt={view.alt} {...(view.size ?? workbenchSize)} loading={view === views[0] ? 'eager' : 'lazy'} />
           </div>
           <div>
             <h3>{view.title}</h3>
@@ -94,9 +107,9 @@ const views = [
     .feature { grid-template-columns: 1fr; }
     .shot { order: 2; }
   }
-  @media (max-width: 43rem) {
-    #tour :global([role=tablist]) { display: grid; grid-template-columns: repeat(3, 1fr); border: 0; gap: .3rem; }
-    #tour :global([role=tab]) { width: 100%; justify-content: center; font-size: .84rem; border-radius: .4rem; background: var(--sl-color-gray-7); box-shadow: none; padding: .65rem .25rem; }
+  @media (max-width: 52rem) {
+    #tour :global([role=tablist]) { display: grid; grid-template-columns: repeat(4, 1fr); border: 0; gap: .3rem; }
+    #tour :global([role=tab]) { width: 100%; justify-content: center; font-size: clamp(.73rem, 3.2vw, .84rem); border-radius: .4rem; background: var(--sl-color-gray-7); box-shadow: none; padding: .65rem .1rem; }
     #tour :global([role=tab][aria-selected=true]) { color: var(--sl-color-text-accent); background: var(--sl-color-accent-low); }
   }
 </style>

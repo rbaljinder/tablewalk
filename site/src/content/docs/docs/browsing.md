@@ -44,6 +44,14 @@ Use **Columns** to jump to a field in a wide table. Select a column header to pi
 
 **Rows** is the grid. **Definition** shows the table's stored DDL as the database holds it. **Diagram** draws the table with the tables it points at and the ones that point at it.
 
+## Search across tables
+
+Press `⌘K` on macOS or `Ctrl+K` on Windows and Linux. Type a name, email address, or UUID. Matching records appear alongside tables, views, and commands. Each result shows the table, row ID, and matching column.
+
+Try `Harbour` in the local demo. Choose **Harbour Freight** to open the customer and see the related invoices. For a longer list of matches, open **Find a value** from the command palette or the **···** menu.
+
+![A search for Harbour in the command palette with matching customer names and IDs](/shots/palette-records.webp?v=1)
+
 ## A record
 
 A record shows the row's fields (with a `masked` badge beside any field redacted on the connection). A foreign key value is a link to the row it names, with that row's table beside it. Under the fields, the rows that point at this one are listed by table, and the **Related** rail counts each table and the column it points through ("via invoice_id"), with the empty ones folded away. Click any of them to keep walking.
@@ -74,10 +82,6 @@ Each step is kept on a trail, shown above the record, and **Back** returns along
 
 ![Live connection pool health diagnostics in Check the shape showing read pool saturation, waiting checkouts, and write pool utilization](/shots/pool-health.webp?v=1)
 
-**Live `⌘K` record search** and **Find a value** (`⌘K` or the `···` menu) sweep text columns — and UUID columns when the input is a UUID — across every readable table so typing a name, email, or id in `⌘K` surfaces matching records alongside tables, views, and commands.
-
-![Live ⌘K cross-table record search surfacing matching customer rows straight from the command palette](/shots/palette-records.webp?v=1)
-
 ## Addresses
 
 Every place has an address in the path, so you can bookmark it or send it to someone with access to the same server. The first segment is the connection's name.
@@ -103,6 +107,12 @@ Open the SQL panel (`⌘⇧↵` or the **SQL** button) for raw read-only SQL, wr
 - **Connection-scoped `.sql` workspaces** — open the **Files** drawer to attach a local `.sql` folder on disk (loopback, or via `--sql-dir` / `"sqlDir"` in `tablewalk.json`) or **Import folder…** straight from the browser, organize files in subfolders, edit multiple console and file tabs with `⌘S` save, and browse per-database execution **History**.
 - **Statement-at-caret, multi-statement scripts and inline parameters** — `⌘↵` executes your selection or the statement under the caret; multi-statement files also offer **Run script**, running statements in sequence and stopping on the first error. Any `:param` or `{{param}}` placeholder opens an inline parameter bar remembered per database.
 - **Result exports, aggregates and environment row diff** — copy raw SQL results as CSV, JSON, Markdown, `INSERT`, or `IN (…)`, download `.csv` or native Excel `.xlsx`, inspect automatic numeric `sum / avg / min / max` aggregates below the grid, and toggle **Diff envs** inside **Compare envs** to see added, removed, and changed rows side by side.
+
+### Read a query plan
+
+Select **Explain** in the SQL workbench to see how the database plans to read the rows. In this SQLite example, the database scans the invoices, looks up each customer by primary key, and uses a temporary B-tree to sort the results.
+
+![SQLite query plan showing a scan of invoices, a customer lookup by primary key, and a temporary B-tree for ORDER BY](/shots/explain.webp?v=1)
 
 ## Looks and preferences
 
