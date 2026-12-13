@@ -16,13 +16,13 @@ function fullSource(image: HTMLImageElement) {
 }
 
 export function enlargeImages() {
-  /* A screen the home frames as a window is already drawn at the page width. */
   const images = [...document.querySelectorAll<HTMLImageElement>('.sl-markdown-content img')].filter(
-    (image) => !image.closest('a, button, .tw-window'),
+    (image) => !image.closest('a, button'),
   );
   if (images.length === 0) return;
 
   const dialog = document.createElement('dialog');
+  dialog.setAttribute('aria-label', 'Enlarged screenshot');
   dialog.className = 'tw-lightbox';
   dialog.innerHTML =
     '<button type="button" class="tw-lightbox-close" aria-label="Close">' +
@@ -57,10 +57,7 @@ export function enlargeImages() {
       const { url, width } = fullSource(image);
       view.src = url;
       view.alt = image.alt;
-      /* Screenshots are captured at twice their CSS size: shown no larger than
-         the screen they were taken from, sharp on a retina display, and
-         otherwise fitted to the window (the stylesheet's max-height). */
-      view.style.maxWidth = `min(${Math.round(width / 2)}px, 100%)`;
+      view.style.maxWidth = `min(${width}px, 100%)`;
       opener = button;
       document.documentElement.classList.add('tw-lightbox-open');
       dialog.showModal();

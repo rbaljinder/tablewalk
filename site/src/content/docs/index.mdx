@@ -2,56 +2,17 @@
 title: tablewalk
 head:
   - tag: title
-    content: tablewalk — follow the data
-description: A read-only-by-default database browser for SQLite, PostgreSQL, MySQL, DuckDB, SQL Server, and ClickHouse. Follow foreign keys both ways, ask in one line, and give a coding agent the same view over MCP.
+    content: tablewalk — Follow the data
+description: A local database browser for SQLite, PostgreSQL, MySQL, MariaDB, DuckDB, SQL Server and ClickHouse. Follow foreign keys in both directions and connect coding agents with MCP.
 template: splash
 prev: false
 next: false
-# Drawn by src/components/Hero.astro: the words, then a real screen under them.
+editUrl: false
 hero:
-  title: Follow the data.
-  tagline: A database browser for SQLite, PostgreSQL, MySQL, DuckDB, SQL Server, and ClickHouse. Every foreign key is a place you can go, in both directions. It reads by default and writes only where you allow it.
-  actions:
-    - text: Get started
-      link: /docs/getting-started/
-      icon: right-arrow
-    - text: Give it to an agent
-      link: /docs/mcp/
-      variant: secondary
+  title: Follow the <em>data.</em>
+  tagline: A local database browser that turns foreign keys into links. Explore related records, run queries, and connect coding agents over MCP. Read-only by default.
 ---
 
-<ul class="tw-pillars">
-  <li>
-    <strong>One row, and everything about it</strong>
-    A record shows its fields, the rows it points at, and every table that points back at it, with counts. Click any of them to keep walking.
-  </li>
-  <li>
-    <strong>Ask in one line</strong>
-    <code>invoice total &gt; 500 and customer_id.country_code.name = Australia</code>. The SQL it compiles to is one click away.
-  </li>
-  <li>
-    <strong>Read-only until you say so</strong>
-    Browsing runs in a read-only transaction. Editing is opt-in per connection, and the server enforces it, not the page.
-  </li>
-  <li>
-    <strong>The same view for your agent</strong>
-    <code>tablewalk mydata.sqlite --mcp</code> gives a coding agent twenty-eight tools over MCP, and every answer links back to a page you can open.
-  </li>
-</ul>
+import GuideIndex from '../../components/GuideIndex.astro';
 
-## Try it in one command
-
-```sh
-npx tablewalk --demo
-```
-
-This builds a sample database in your temp directory and opens it. Nothing of yours is touched. To open your own:
-
-```sh
-npx tablewalk ./data/app.db
-npx tablewalk postgres://user@localhost:5432/appdb
-npx tablewalk ./analytics.duckdb
-npx tablewalk ./exports/
-```
-
-Point it at a SQLite, DuckDB, or Parquet file, a PostgreSQL, MySQL, MariaDB, SQL Server, or ClickHouse URL, or a `.sql` / `.csv` / `.tsv` / `.ndjson` file or folder, then open `http://localhost:4111` (or pass `--open`). The server listens on loopback only, switches between `local`, `staging` and `prod` in place, and ships twenty-two [built-in looks](/docs/browsing/#looks-and-preferences) (`Signal Teal` by default, plus `Folio`, `Porcelain`, `Instrument`, `Braun`, `Broadsheet`, `Obsidian`, `Blueprint`, `Console`, `Gallery`, `Lumen`, `Parlor`, `Signal` and more). [Getting started](/docs/getting-started/) goes from there.
+<GuideIndex agentDescription="Use twenty-eight tools to inspect schemas, query rows, and edit writable databases." />

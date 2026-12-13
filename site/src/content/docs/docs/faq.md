@@ -11,13 +11,13 @@ Short answers, and the fix for each message tablewalk prints most often.
 SQLite (built in through Node's own `node:sqlite`), PostgreSQL, ClickHouse (built in over HTTP), plus MySQL / MariaDB (`mysql2`), DuckDB / Parquet (`@duckdb/node-api`), and SQL Server / MSSQL (`mssql`) via lazy-loaded optional drivers.
 
 **Will it change my data?**
-Not unless you let it. Every read runs in a read-only transaction, and a write needs both `"writable": true` on that connection in the config file and write mode turned on in the page. See [Writing](/docs/writing/).
+Connections are read-only by default. The server requires `"writable": true` for edits. Browser edits also require write mode in the page. [MCP write tools](/docs/mcp/#writing) have their own controls and do not depend on the browser toggle. See [Editing data](/docs/writing/).
 
 **Is it safe to point at production?**
 Connect as a database role that can only read, so the database enforces what tablewalk promises. To keep row values from leaving the server at all, mark the connection `"rows": false`, or hide sensitive columns with `"hidden"`. See [Connections and config](/docs/connections/#a-connections-fields).
 
 **Does it send anything anywhere?**
-No. There is no telemetry. OpenTelemetry export happens only when you set `OTEL_EXPORTER_OTLP_ENDPOINT`, and carries no row values, SQL parameters or tokens.
+Telemetry is off by default. OpenTelemetry export happens only when you set `OTEL_EXPORTER_OTLP_ENDPOINT`, and carries no row values, SQL parameters or tokens.
 
 **Where are my layouts and pages kept?**
 In `~/.config/tablewalk/layouts.json` and `pages.json` (under `$XDG_CONFIG_HOME` when it is set). Saved filters, views and SQL statements stay in the browser that saved them. See [Pages, layouts and views](/docs/pages/#where-it-is-kept).

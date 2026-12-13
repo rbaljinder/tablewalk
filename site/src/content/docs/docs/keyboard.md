@@ -1,5 +1,5 @@
 ---
-title: Keyboard
+title: Keyboard shortcuts
 description: Every key tablewalk listens for, from the query bar to the result grid. The same list is in the app under ?.
 ---
 
@@ -15,7 +15,7 @@ Single keys work when the caret is not in a text field, and never through a dial
 | `/` | The query bar |
 | `⌘/` | The query bar as a panel, with room to write in |
 | `t` | The table filter in the sidebar |
-| `⌘K` | The command palette: tables, pages, actions, recent queries |
+| `⌘K` | The command palette finds tables, pages, actions, recent queries, and matching records |
 | `⌘B` | Show or hide the table list |
 | `⌘⇧↵` | The SQL editor |
 | `Backspace` or `⌘[` | Back one step along the trail |

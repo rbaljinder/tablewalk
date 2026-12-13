@@ -3,13 +3,23 @@ title: Command line
 description: Every command and option of the tablewalk CLI, from serving a database to checking its shape in CI, running migrations and seeding rows.
 ---
 
-`tablewalk` serves a database browser, speaks MCP, checks a schema, migrates it and seeds it, all from one command.
+Use `npx tablewalk` to open the browser, run a single query, or work with a schema in a script. Examples below use `tablewalk` for the installed command. You can prefix it with `npx` throughout.
+
+## Try a command
+
+Print the invoice counts in the [sample database](/docs/getting-started/#start-the-demo) as a tab-separated table. The command exits after printing the result.
+
+```sh
+npx tablewalk --demo --query "invoice count by status" --format tsv
+```
+
+To explore your own PostgreSQL database in the browser, choose a schema and port.
 
 ```sh
 npx tablewalk postgres://localhost/app --schema public --port 4200 --open
 ```
 
-`npx tablewalk --help` prints the short help, `--help all` prints everything, and `tablewalk <command> --help` prints one command's options. An option it does not recognize is an error, not a shrug: `tablewalk --prot 4111` says so rather than serving the default port.
+Use `npx tablewalk --help` for a summary, `--help all` for every option, or `tablewalk <command> --help` for one command. The CLI rejects unknown options.
 
 ## Commands
 
@@ -29,7 +39,7 @@ A path typed on the command line is relative to the current directory; a path wr
 
 ## Choosing the database
 
-| Option | |
+| Option | What it does |
 | --- | --- |
 | `-d, --db <target>` | A database file (`.db`, `.sqlite`, `.duckdb`, `.parquet`), a URL (`postgres://`, `mysql://`, `mariadb://`, `mssql://`, `clickhouse://`), or a `.sql` / `.csv` / `.tsv` / `.ndjson` file or folder. `DATABASE_URL` is used when nothing else names a connection. |
 | `--schema <name>` | PostgreSQL only; repeatable. All user schemas by default. |
@@ -52,7 +62,7 @@ A path typed on the command line is relative to the current directory; a path wr
 
 ## Serving
 
-| Option | |
+| Option | What it does |
 | --- | --- |
 | `-p, --port <n>` | Port to listen on. Default 4111. |
 | `--host <addr>` | Interface to bind. Default `127.0.0.1`, loopback only; anything wider prints a warning. |
@@ -64,7 +74,7 @@ A path typed on the command line is relative to the current directory; a path wr
 
 See [Deploying](/docs/deploying/#behind-a-proxy) for when you need these.
 
-| Option | |
+| Option | What it does |
 | --- | --- |
 | `--auth-proxy-header <name>` | The header a signing-in proxy sets with the user, such as `X-Forwarded-User`. Requests from beyond loopback must carry it, and every write is journaled with it. |
 | `--auth-proxy-from <address\|CIDR>` | A peer beside loopback whose auth header is believed: the proxy's own address. |
@@ -74,7 +84,7 @@ See [Deploying](/docs/deploying/#behind-a-proxy) for when you need these.
 
 ## PostgreSQL and shutdown
 
-| Option | |
+| Option | What it does |
 | --- | --- |
 | `--read-pool <n>` | Connections that may read at once, per database. Default 4, at most 64. |
 | `--lock-timeout <s>` | Seconds a write waits for a row another transaction holds before it is refused. Default 5. |
@@ -84,7 +94,7 @@ See [Deploying](/docs/deploying/#behind-a-proxy) for when you need these.
 
 ## Agents
 
-| Option | |
+| Option | What it does |
 | --- | --- |
 | `--mcp` | Speak MCP on stdio instead of serving HTTP. |
 | `--lazy` | With `--mcp`: answer handshake and `tools/list` before dialing the database (automatic for piped `--config -`). |
@@ -126,7 +136,7 @@ npx tablewalk ./app.db --sql-file ./reports/monthly_orders.sql \
 
 These print and exit, so they fit in CI and vault preflight scripts.
 
-| Option | |
+| Option | What it does |
 | --- | --- |
 | `--check` | Dial configured connections (or the target `--connection` / `--env`), verify credentials and guardrails, print a readiness matrix (`--format json` or `md`), and exit. |
 | `--verify-ddl <path\|->` | Dry-run candidate DDL (`.sql` file or `-` for stdin) in an isolated SQLite copy or rolled-back PostgreSQL transaction, print the structural schema diff and newly introduced `lint` findings (`--format md` or `json`), and exit non-zero on invalid DDL or `--fail-on` severity. |
@@ -162,7 +172,7 @@ tablewalk migrate up                     # applies what is pending
 | `check` | Fails (exit 2) when the migrations, applied to a scratch database, do not build `schema.sql`. |
 | `squash` | Folds the `V` files into one `V1__baseline.sql`, before a database worth keeping exists. |
 
-| Option | |
+| Option | What it does |
 | --- | --- |
 | `--migrations <dir>` | Where the files are. Default `migrations/`, or the connection's `"migrations": { "dir" }`. |
 | `--history-table <name>` | The history table. Default `__mistri_schema_history`; `flyway_schema_history` takes over from Flyway. |
@@ -183,7 +193,7 @@ tablewalk seed --config tablewalk.json --rows 100
 
 Fills every table, parents before children, keeping `CHECK` values, keys, `NOT NULL` and unique columns valid. Statuses are spread over their states, dates fall across the last 90 days, and names, emails (`example.com`) and phone numbers (`555-01xx`) come from a small word list. It writes only to a connection marked `"writable": true`.
 
-| Option | |
+| Option | What it does |
 | --- | --- |
 | `--rows <n>` | Rows per main table. Default 40. |
 | `--seed <n>` | The same rows again, on the same day. |
@@ -203,7 +213,7 @@ Exit codes: 1 could not run, 2 refused (read-only, or an HTTP API).
 
 ## Version and help
 
-| Option | |
+| Option | What it does |
 | --- | --- |
 | `-h, --help` | The short help; `--help all` prints everything. |
 | `-v, --version` | Print the version. |

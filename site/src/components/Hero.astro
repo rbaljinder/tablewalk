@@ -1,55 +1,188 @@
 ---
-/* The home's opening: what tablewalk is, the one command that runs it, the two ways in, and a real screen under them,
-   framed as the window it runs in. Starlight's own hero puts a square picture beside the words; this override
-   (astro.config.mjs) draws the same front matter with the proof underneath. Only the home has a hero. */
-import { LinkButton } from '@astrojs/starlight/components';
+import { Icon } from '@astrojs/starlight/components';
 import { version } from '../../../package.json';
+import Trail from './Trail.astro';
 
-const { data } = Astro.locals.starlightRoute.entry;
-/* Starlight draws its 404 through the splash template, so it reaches this override: say the page is not found, plainly. */
-const notFound = Astro.locals.starlightRoute.id === '404';
-/* Read from the package at build time, never typed: the release the docs describe. A pre-release says so. */
-const release = /-(?:rc|beta|alpha)/.test(version) ? `${version} · release candidate` : version;
-const { title = data.title, tagline, actions = [] } = data.hero || {};
-const alt =
-  'A customer record in tablewalk: Harbour Freight, its fields, its two invoices listed under them, and a Related rail beside them counting every table that points at it.';
+const { id, entry } = Astro.locals.starlightRoute;
+const { title, tagline } = entry.data.hero ?? {};
+const databases = [
+  ['SQLite', 'sqlite'],
+  ['PostgreSQL', 'postgresql'],
+  ['MySQL', 'mysql'],
+  ['DuckDB', 'duckdb'],
+  ['SQL Server', 'sqlserver'],
+  ['ClickHouse', 'clickhouse'],
+];
 ---
 
-{
-  notFound && (
-    <div class="tw-notfound">
-      <h1 id="_top" data-page-title>404</h1>
-      <p>This page does not exist, or has moved.</p>
-      <p><a href="/">Home</a> · <a href="/docs/getting-started/">Getting started</a></p>
-    </div>
-  )
-}
-{!notFound && (
-<div class="tw-hero">
-  <div class="tw-hero-copy">
-    <h1 id="_top" data-page-title set:html={title} />
-    {tagline && <p class="tw-hero-tagline" set:html={tagline} />}
-    <p class="tw-hero-command"><span>$ </span>npx tablewalk mydata.sqlite</p>
-    {
-      actions.length > 0 && (
-        <div class="tw-hero-actions">
-          {actions.map(({ attrs: { class: className, ...attrs } = {}, icon, link: href, text, variant }) => (
-            <LinkButton {href} {variant} icon={icon?.name} class:list={[className]} {...attrs}>
-              {text}
-            </LinkButton>
-          ))}
+{id === '404' ? (
+  <section class="missing">
+    <h1 id="_top" data-page-title>Page not found</h1>
+    <p>Try a search or <a href="/">return to the documentation</a>.</p>
+  </section>
+) : (
+  <>
+    <section class="intro">
+      <div class="copy">
+        <a class="release" href="https://github.com/rbaljinder/tablewalk/blob/main/CHANGELOG.md">
+          <span>v{version}</span> What’s new <Icon name="right-arrow" />
+        </a>
+        <h1 id="_top" data-page-title set:html={title} />
+        <p set:html={tagline} />
+        <div class="actions" id="try-it-in-one-command">
+          <a class="start" href="/docs/getting-started/">Get started <Icon name="right-arrow" size="1.25rem" /></a>
+          <div class="command">
+            <code>npx tablewalk --demo</code>
+            <button type="button" aria-label="Copy demo command" title="Copy demo command" hidden>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/>
+              </svg>
+            </button>
+            <span role="status"></span>
+          </div>
         </div>
-      )
-    }
-    <p class="tw-hero-version">{release}</p>
-  </div>
-  <figure class="tw-window not-content">
-    <div class="tw-window-bar" aria-hidden="true"><span></span><span></span><span></span><b>localhost:4111/demo/customer/~1</b></div>
-    {/* A phone shows the page drawn at its own width (record-phone.webp), not the desk shrunk to a third. */}
-    <picture>
-      <source media="(max-width: 40rem)" srcset="/shots/record-phone.webp?v=6" width="780" height="1440" />
-      <img src="/shots/record.webp?v=6" {alt} width="1280" height="800" loading="eager" fetchpriority="high" />
-    </picture>
-  </figure>
-</div>
+      </div>
+      <Trail />
+    </section>
+    {/* Monochrome marks from Simple Icons (CC0) and Devicon (MySQL and SQL Server, MIT). */}
+    <ul class="databases" aria-label="Supported databases">
+      {databases.map(([name, slug]) => (
+        <li><i style={`mask-image:url(/assets/databases/${slug}.svg)`}></i>{name}</li>
+      ))}
+    </ul>
+  </>
 )}
+
+<script>
+  const copy = document.querySelector<HTMLButtonElement>('.command button');
+  if (copy) {
+    const code = document.querySelector('.command code')!;
+    const status = document.querySelector('.command [role=status]')!;
+    let timer: number;
+    copy.hidden = false;
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent!);
+        status.textContent = 'Copied!';
+      } catch {
+        window.getSelection()?.selectAllChildren(code);
+        status.textContent = 'Selected for copying';
+      }
+      clearTimeout(timer);
+      timer = window.setTimeout(() => (status.textContent = ''), 2200);
+    });
+  }
+</script>
+
+<style>
+  .missing { text-align: center; margin-block: 6rem; }
+  .intro { display: grid; grid-template-columns: 47% 53%; align-items: center; padding-block: 2.25rem 3rem; }
+  .copy { padding-block: 1.25rem; }
+  .release, .actions, .start, .command, .databases, .databases li { display: flex; align-items: center; }
+  .release {
+    width: fit-content;
+    color: var(--sl-color-gray-2);
+    font-size: .845rem;
+    font-weight: 520;
+    gap: .45rem;
+    text-decoration: none;
+  }
+  .release span {
+    padding: .16rem .48rem;
+    border-radius: .35rem;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-text-accent);
+    font: 600 .8rem/1.5 var(--sl-font-mono);
+    margin-right: .2rem;
+  }
+  .release:hover { color: var(--sl-color-accent); }
+  h1#_top {
+    margin: 1.8rem 0 .75rem;
+    color: var(--sl-color-white);
+    font: 490 clamp(3.25rem, 6.05vw, 5.1rem)/1.04 var(--display);
+    letter-spacing: -.052em;
+  }
+  h1 :global(em) { color: var(--sl-color-accent); font-weight: 460; }
+  .copy p {
+    max-width: min(26em, 95%);
+    font-size: clamp(1rem, 1.4vw, 1.2rem);
+    letter-spacing: -.012em;
+    line-height: 1.62;
+    color: var(--sl-color-gray-2);
+    margin: 0;
+    text-wrap: pretty;
+  }
+  .actions { gap: .875rem; flex-wrap: wrap; margin-top: 2rem; }
+  .start, .command { border-radius: .5rem; min-height: 3rem; box-shadow: 0 2px 3px #15245809; }
+  .start {
+    padding: .65rem 1.2rem;
+    font-size: .975rem;
+    font-weight: 570;
+    text-decoration: none;
+    gap: .875rem;
+    color: var(--sl-color-black);
+    background: var(--sl-color-accent);
+  }
+  .start:hover { background: var(--sl-color-accent-high); }
+  .command {
+    padding-left: .9rem;
+    gap: .7rem;
+    position: relative;
+    background: var(--tw-surface);
+    border: 1px solid var(--sl-color-gray-5);
+    color: var(--sl-color-white);
+    font-size: .89rem;
+  }
+  .command::before { content: '$'; font-family: var(--sl-font-mono); color: var(--sl-color-gray-3); }
+  code { user-select: all; white-space: nowrap; }
+  button {
+    border: 0;
+    background: none;
+    cursor: pointer;
+    padding: .7rem .85rem .7rem .55rem;
+    color: var(--sl-color-gray-3);
+    line-height: 0;
+  }
+  button:hover { color: var(--sl-color-accent); }
+  [role='status']:not(:empty) {
+    position: absolute;
+    bottom: 110%;
+    right: 0;
+    color: var(--sl-color-black);
+    background: var(--sl-color-white);
+    padding: .25rem .6rem;
+    border-radius: .3rem;
+    font-size: .75rem;
+  }
+  .databases {
+    list-style: none;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin: 0;
+    padding: 1.65rem 1.5%;
+    border-block: 1px solid var(--sl-color-hairline);
+  }
+  .databases li { font-size: clamp(.97rem, 1.4vw, 1.17rem); letter-spacing: -.028em; font-weight: 600; gap: .5em; color: var(--sl-color-gray-2); }
+  .databases i { width: 1.55em; height: 1.55em; mask: center / contain no-repeat; background: currentColor; }
+  @media (min-width: 55rem) and (max-width: 69rem) {
+    .command { padding-left: .6rem; gap: .25rem; font-size: .8rem; }
+    .start { padding-inline: .675rem; gap: .4rem; }
+    .actions { gap: .5rem; }
+    .command button { padding-inline: .35rem .6rem; }
+  }
+  @media (max-width: 55rem) {
+    .intro { grid-template-columns: 100%; padding-block: 1.75rem; gap: .75rem; }
+    .copy { max-width: 34rem; margin: auto; }
+    h1#_top { font-size: clamp(2.65rem, 13vw, 4.8rem); }
+    .intro :global(.trail) { width: min(100%, 34rem); margin: auto; }
+    .databases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+    .databases li { justify-content: center; }
+  }
+  @media (max-width: 32rem) {
+    .intro { padding-block: 1rem 1.5rem; gap: 0; }
+    .actions { margin-top: 1.35rem; gap: .7rem; }
+    .start, .command { width: 100%; justify-content: center; min-height: 2.85rem; }
+    .databases { grid-template-columns: repeat(2, 1fr); padding-inline: 5%; }
+    .databases li { justify-content: start; }
+  }
+</style>

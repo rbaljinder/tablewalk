@@ -1,31 +1,48 @@
 ---
-title: Browsing
+title: Browsing records
 description: Tables, records and the walk between them. Every foreign key is a link, in both directions, and every place has an address you can share.
 ---
 
-In tablewalk a foreign key is a place you can go: from an invoice to its customer, and from the customer back to all of its invoices.
+Follow a foreign key from an invoice to its customer, then see every other invoice for that customer. [Try it with the sample database](/docs/getting-started/#find-a-customer).
 
-![A customer record: its fields, its invoices listed under them, and a Related rail counting every table that points at it](/shots/record.webp?v=6)
+![A customer record: its fields, its invoices listed under them, and a Related rail counting every table that points at it](/shots/record.webp?v=7)
 
 ## A table
 
 Click a table in the sidebar, or type its name in the query bar. The grid shows its rows, newest first where an indexed column allows it, and the sidebar scope bar above the table list filters between **All**, **Tables** and **Views** (plus **Focused** when `--focus` is active).
 
-![The invoice table queried as "invoice total >= 500 sort total desc", with the query's parts as chips, inline quick filters, and sticky numeric aggregates below the grid](/shots/query.webp?v=6)
+![The invoice table queried as "invoice total >= 500 sort total desc", with the query's parts as chips, inline quick filters, and sticky numeric aggregates below the grid](/shots/query.webp?v=7)
 
-- **Quick filters** sit in one compact inline strip above the grid (`Filters` in the tab bar folds or unfolds them to give more vertical room to rows). The parts of the current query show as chips, and **+ Save this filter** keeps it as a view.
-- **A column header** opens a menu: pin the column, sort (tinted in the look's accent ink when active), filter by equals, greater than, less than, between, is empty or is not empty, open **Profile column…** (a floating popover with null share, distinct count, min/max range, and clickable top values that add an equality filter), open **Change impact…** (null count, index status, incoming foreign keys with `ON DELETE` rules, and migration consequences before altering or dropping), or — on a single-column foreign key — pick **Show from `<table>`** (`+ <fk>.<col>`) to pull a referenced column straight into the grid. Columns masked by `"redact": true` or `redactColumns` carry a `masked` pill in the header.
-- **▸** at the start of a row expands it in place. Click the row to open its record.
-- **Right-click (or `Shift+Click`) any cell** opens the **Cell Inspector** popover: pretty-printed JSON, UTC and local timestamp conversions, UUID inspection, multiline value copy, and 1-click `=`, `!=` and `is empty` quick cell filters.
-- **Columns**, **Copy…** and **Grid aggregates** sit with the result grid: **Columns** searches and jumps straight to any column in wide tables, **Copy…** copies the visible rows as CSV, TSV, JSON, Markdown, `INSERT` statements or a SQL `IN (…)` list, and a sticky footer beneath the grid summarizes numeric columns (`sum`, `avg`, `min`, `max`).
-- **Export** downloads CSV, native Excel `.xlsx`, or JSON for this page or for every matching row, or lets you choose the columns first. **Agent: Copy this position** copies the place you are in for a coding agent.
-- The pager sets how many rows a page holds.
+### Find and inspect rows
+
+- **Filters** toggles the quick filters above the grid. The chips show your current conditions. **+ Save this filter** keeps the query as a [saved filter](/docs/pages/#saved-filters).
+- Choose a page size in the pager. Expand a row with **▸** or click the row to open its full record.
+- Right-click or `Shift+Click` a cell to open **Cell Inspector**. Read formatted JSON, inspect a UUID, compare local and UTC timestamps, or copy a multiline value. Use `=`, `!=`, or `is empty` to filter by that cell.
 
 ![Inspecting a cell in the invoice grid with the Cell Inspector popover, 1-click quick cell filters, and sticky numeric aggregates below](/shots/cell-inspector.webp?v=6)
 
+### Work with columns
+
+Use **Columns** to jump to a field in a wide table. Select a column header to pin, sort, or filter it by value or range. A **masked** label means the connection redacts that column.
+
+| Choose | What you can do |
+| --- | --- |
+| **Show from** | Add a field from the table a single-column foreign key points to. |
+| **Profile column…** | Check the null share, distinct count, range, and most common values. Click a value to filter by it. |
+| **Change impact…** | Review indexes, nulls, incoming references, delete rules, and migration consequences before altering a column. |
+| **Grid aggregates** | See numeric sums, averages, minima, and maxima beneath the grid. |
+
 ![Profiling the status column on invoice: null percentage, distinct values, and clickable top value chips](/shots/profile.webp?v=6)
 
-A table has tabs. **Rows** is the grid. **Definition** shows the table's stored DDL as the database holds it. **Diagram** draws the table with the tables it points at and the ones that point at it.
+### Copy or export results
+
+**Copy…** puts visible rows on the clipboard as CSV, TSV, JSON, Markdown, `INSERT` statements, or an SQL `IN (…)` list. **Agent: Copy this position** shares the current view with a coding agent.
+
+**Export** downloads the current page or all matching rows as CSV, Excel (`.xlsx`), or JSON. You can choose which columns to include before downloading.
+
+### Inspect the schema
+
+**Rows** is the grid. **Definition** shows the table's stored DDL as the database holds it. **Diagram** draws the table with the tables it points at and the ones that point at it.
 
 ## A record
 
