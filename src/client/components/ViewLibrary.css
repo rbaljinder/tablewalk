@@ -218,3 +218,24 @@
     }
   }
 }
+
+@layer theme {
+  .tw-examples {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--space-3);
+  }
+  .tw-library .tw-examples button {
+    background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+    margin: 0;
+    gap: var(--space-1);
+    line-height: 1.45;
+    min-width: 0;
+    border-inline-start: 3px solid var(--accent);
+  }
+  @media (hover: hover) {
+    .tw-library .tw-examples button:hover { border-color: var(--accent); }
+  }
+  .tw-examples small { font-weight: 600; color: var(--accent); }
+  .tw-examples strong { font-size: var(--text-lg); color: var(--ink); }
+}

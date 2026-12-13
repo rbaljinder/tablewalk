@@ -29,6 +29,7 @@ import type { ViewDef } from '@mistriwork/engine/shared/view.js';
 import { BROWSER_PAGES, authoringRoutes } from './authoringRoutes.js';
 import { CapturedReply } from '@mistriwork/engine/server/http/captured.js';
 import { resolveConnectionSource } from '@mistriwork/engine/server/http/connectionSource.js';
+import { addSampleExamples } from '../demo.js';
 import { connectionRoutes } from './connectionRoutes.js';
 import type { RequestContext } from '@mistriwork/engine/server/http/context.js';
 import { closedToCrawlers } from '@mistriwork/engine/server/http/crawlerText.js';
@@ -67,7 +68,11 @@ interface BrowserServing {
 
 /** The data routes in the database browser. */
 const BROWSER_DATA: DataHooks = {
-  source: resolveConnectionSource,
+  async source(ctx, id) {
+    const source = await resolveConnectionSource(ctx, id);
+    addSampleExamples(ctx, source.connectionId);
+    return source;
+  },
   gates: BROWSER_WRITES.gates,
   /* An HTTP connection's operations (the API tab), the layout and page builders, the agent console's call and a view compiled without running. */
   routes: async (post) => (await httpOperationRoutes(post)) || (await authoringRoutes(post)),
@@ -155,7 +160,7 @@ export async function handleBrowser(req: IncomingMessage, res: ServerResponse, u
     url,
     path,
     registry,
-    configViews: serving.views ?? [],
+    configViews: (serving.views ?? []).slice(),
     configPath: serving.configPath,
     bound,
     configQueries: serving.queries ?? [],
@@ -176,9 +181,9 @@ export async function handleBrowser(req: IncomingMessage, res: ServerResponse, u
     appConfigured: false,
   };
   bindShelf(registry, {
-    views: ctx.configViews,
+    views: serving.views ?? [],
     queries: ctx.configQueries,
-    pages: ctx.configPages,
+    pages: serving.pages ?? [],
     savedPages: (connection) => layoutsFor(connection, pagesPath()),
   });
   if (closedToCrawlers(req, res, path)) return;

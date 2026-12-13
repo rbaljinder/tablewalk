@@ -1,6 +1,6 @@
 {
   "name": "tablewalk-desktop",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "private": true,
   "description": "tablewalk in a window: the same server, the same client, a native shell.",
   "license": "MIT",

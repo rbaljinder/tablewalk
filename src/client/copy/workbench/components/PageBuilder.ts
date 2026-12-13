@@ -2,6 +2,9 @@
 import { defineMessages } from '@mistriwork/kit/client/messages.js';
 
 export const say = defineMessages({
+  layoutOptions: 'Layout options',
+  fieldHint: 'Choose the fields to show, then add a list or count to see related records.',
+  singleHint: 'Choose which fields to show, then preview a record before saving.',
   loadingPreview: 'Loading preview...',
   thisServerConnection: 'this server / connection',
   aPageNeedsAtLeast: 'A page needs at least one section.',

@@ -1,5 +1,11 @@
 import { defineMessages } from '@mistriwork/kit/client/messages.js';
 export const say = defineMessages({
+  examples: 'Examples',
+  exampleView: 'Example view',
+  sampleAccount: 'Harbour Freight',
+  examplePage: 'Example page',
+  viewHint: 'Compare invoices over $500 across customers. Save a copy in this browser.',
+  pageHint: 'Review Harbour Freight’s invoices and payment history. Copy the layout to save a page on this server.',
   loadingResults: 'Loading records…',
   openTarget: 'Open',
   library: 'Views and pages',

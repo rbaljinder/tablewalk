@@ -6,6 +6,7 @@
 import { redact, saveConfig, scrubSecrets, storeSecret, connect, resolveConnection, UNTRUSTED_NETWORK } from '@mistriwork/engine/host';
 import { configLocations } from '@mistriwork/engine/server/config/locations.js';
 import { layoutsFor, pagesPath } from '@mistriwork/engine/server/layouts.js';
+import { isSample, markSample } from '../demo.js';
 import { productVersion } from '@mistriwork/engine/server/product.js';
 import { untrustedTargetRefusal } from '@mistriwork/engine/server/http/trust.js';
 import { readBounded, readJson, send } from '@mistriwork/engine/server/http/reply.js';
@@ -103,6 +104,7 @@ function wireConnections(registry: RequestContext['registry']) {
     const hasSqlWorkspace = Boolean(getConnectionSqlDir(registry, base.id));
     const withPool = {
       ...base,
+      ...(isSample(registry, base.id) ? { sample: true } : {}),
       ...(pool ? { pool } : {}),
       ...(hasSqlWorkspace ? { hasSqlWorkspace: true } : {}),
     };
@@ -357,7 +359,7 @@ export async function connectionRoutes(ctx: RequestContext): Promise<boolean> {
       });
       return true;
     }
-    const existing = registry.list().find((c) => c.name === 'demo');
+    const existing = registry.list().find((c) => isSample(registry, c.id));
     if (existing) {
       registry.setActive(existing.id);
       send(res, 200, { connections: wireConnections(registry), active: registry.active, added: existing.id });
@@ -376,6 +378,8 @@ export async function connectionRoutes(ctx: RequestContext): Promise<boolean> {
     const added = registry.add({ name: 'demo', url: file, source: 'session' });
     try {
       await registry.open(added.id);
+      markSample(added);
+      registry.setActive(added.id);
     } catch (err) {
       registry.setActive(previous);
       send(res, 500, { error: (err as Error).message });

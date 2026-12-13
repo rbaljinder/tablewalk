@@ -7,6 +7,15 @@ Open **Views and pages** in the Workbench sidebar or search for it with **⌘K**
 
 Use a **view** to find records across tables. Use a **page** to see what matters about one record. For example, start with a list of large invoices, then open a customer to compare that invoice with the rest of their history.
 
+## Try the examples
+
+Run [the local demo](/docs/getting-started/#start-the-demo) and choose **Explore examples**. You can also find both examples in **Views and pages**.
+
+- **Large issued invoices** opens the view composer. Change the $500 threshold and watch the results update. Use **Save as…** to keep a personal copy in this browser.
+- **Customer review** opens Harbour Freight’s account. Select the issued invoice count to see the matching records. **Copy layout** opens an editable draft. Choose **Preview** to check it, then **Save** to share the copy on this server.
+
+The originals stay available. Tablewalk only adds examples to the sample database it generates.
+
 ## Saved filters
 
 A query on a table can be kept under a name. Click **+ Save this filter** beside the chips above the grid and name it: it becomes a tab beside **All** at the top of the table. Saved filters live in this browser.
@@ -65,7 +74,7 @@ Start with **Open suggested page** for `customer`, choose a customer, and click 
 2. Choose **Count matching rows** and **Sum matching rows**. Select `total` for the sum and set its **Format** to **Money**. Both measures copy the filter and count all matching rows, even if the list only displays ten. Later edits to each filter are independent.
 3. Add **+ Count** for the same invoice relationship. Leave this filter empty and label it **All invoices**.
 4. Add **+ Breakdown** for invoices and group by `status`. Add **+ Timeline** for invoices, using `invoice_date` for the date, `id` for the text, and `status` for the badge.
-5. Choose **Preview** to check the page at desktop and phone widths. **Save** makes it available to other browsers on this server. **Copy as JSON** gives you a definition for version control.
+5. Open **Layout options** to change field columns, section widths, placement, spacing, or how lists appear as tabs. Choose **Preview** to check the page at desktop and phone widths. **Save** makes it available to other browsers on this server. **Copy as JSON** gives you a definition for version control.
 
 ![Harbour Freight customer review showing six invoices, two matches totaling $30,439.95, a status breakdown and a timeline](/shots/customer-review.webp?v=2)
 

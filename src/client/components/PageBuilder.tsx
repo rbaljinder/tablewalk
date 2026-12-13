@@ -59,6 +59,7 @@ export interface PageBuilderProps {
   draft: PageDraft;
   /** File/schema pages are edited as copies, not overwritten or deleted. */
   derived: boolean;
+  isNew?: boolean;
   original: PageDraft;
   relations: Relation[];
   references: Reference[];
@@ -88,6 +89,7 @@ function receiveField(draft: PageDraft, target: PageFields, name: string) {
 export function PageBuilder({
   draft,
   derived,
+  isNew = false,
   original,
   relations,
   references,
@@ -110,6 +112,7 @@ export function PageBuilder({
   const [localStatus, setLocalStatus] = useState(recoveryStatus);
   const [formVersion, setFormVersion] = useState(0);
   const [preview, setPreview] = useState<PageDraft | null>(null);
+  const [layout, setLayout] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [pending, setPending] = useState<'save' | 'delete' | null>(null);
   const [error, setError] = useState('');
@@ -263,8 +266,29 @@ export function PageBuilder({
       onClose={onClose}
     >
       <div ref={panel} className="pb-head">
-        <h2 className="pb-title">{derived ? say('newPage') : say('editPage')}</h2>
+        <h2 className="pb-title">{derived || isNew ? say('newPage') : say('editPage')}</h2>
         <span className="pb-base">{say('aboutOne', { base: draft.base })}</span>
+        {/* Config and suggested pages are edited as copies, never deleted here. */}
+        {derived || isNew ? null : (
+          <button
+            type="button"
+            disabled={pending !== null || recoveryChoice}
+            className="ghost pb-delete"
+            title={say('deleteSavedPage', { name: original.name })}
+            onClick={() => setPrompt({ kind: 'delete' })}
+          >
+            {say('delete')}
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={pending !== null || recoveryChoice}
+          className="ghost pb-json"
+          title={say('pasteIntoTablewalkJson')}
+          onClick={() => void copyJson()}
+        >
+          {say('copyAsJson')}
+        </button>
         <button
           type="button"
           className="ghost pb-close"
@@ -302,26 +326,34 @@ export function PageBuilder({
             draw();
           }}
         />
-        {/* Tabs are the default, so this is the way out of them: a fact about the page, beside the name. */}
-        <label className="pb-tabs-toggle" title={say('listsThatSitNext')}>
-          <input
-            type="checkbox"
-            checked={draft.listTabs !== false}
-            onChange={(e) => {
-              draft.listTabs = e.currentTarget.checked ? undefined : false;
-              draw();
-            }}
-          />
-          <span>{say('listsAsTabs')}</span>
-        </label>
+        <button type="button" className="ghost pb-layout-toggle" aria-pressed={layout} onClick={() => setLayout(!layout)}>
+          {say('layoutOptions')}
+        </button>
+        {layout && (
+          <label className="pb-tabs-toggle" title={say('listsThatSitNext')}>
+            <input
+              type="checkbox"
+              checked={draft.listTabs !== false}
+              onChange={(e) => {
+                draft.listTabs = e.currentTarget.checked ? undefined : false;
+                draw();
+              }}
+            />
+            <span>{say('listsAsTabs')}</span>
+          </label>
+        )}
       </div>
       <div key={`sections-${formVersion}`} className="pb-body" inert={pending !== null || recoveryChoice}>
+        {isNew && draft.sections.length === 1 && draft.sections[0].kind === 'fields' && (
+          <p className="pb-hint">{say(relations.length || references.some((r) => r.relations.length) ? 'fieldHint' : 'singleHint')}</p>
+        )}
         {draft.sections.length ? (
           draft.sections.map((section, i) => (
             <SectionRow
               key={sectionKey(section)}
               draft={draft}
               section={section}
+              layout={layout}
               index={i}
               relations={relations}
               references={references}
@@ -386,26 +418,11 @@ export function PageBuilder({
         </p>
       )}
       <div className="pb-foot">
-        {/* Config and suggested pages are edited as copies, never deleted here. */}
-        {derived ? null : (
-          <button
-            type="button"
-            disabled={pending !== null || recoveryChoice}
-            className="ghost pb-delete"
-            title={say('deleteSavedPage', { name: original.name })}
-            onClick={() => setPrompt({ kind: 'delete' })}
-          >
-            {say('delete')}
-          </button>
-        )}
-        <button
-          type="button"
-          disabled={pending !== null || recoveryChoice}
-          className="ghost pb-json"
-          title={say('pasteIntoTablewalkJson')}
-          onClick={() => void copyJson()}
-        >
-          {say('copyAsJson')}
+        <span className="pb-status" role="status">
+          {pending === 'save' ? say('common.saving') : pending === 'delete' ? say('deleting') : say('destination', { destination })}
+        </span>
+        <button type="button" className="ghost" disabled={pending !== null} onClick={requestClose}>
+          {say('common.cancel')}
         </button>
         {previewContext && (
           <button
@@ -423,13 +440,6 @@ export function PageBuilder({
             {say('preview')}
           </button>
         )}
-        <span className="pb-spacer" />
-        <span className="pb-status" role="status">
-          {pending === 'save' ? say('common.saving') : pending === 'delete' ? say('deleting') : say('destination', { destination })}
-        </span>
-        <button type="button" className="ghost" disabled={pending !== null} onClick={requestClose}>
-          {say('common.cancel')}
-        </button>
         <button type="button" disabled={pending !== null || recoveryChoice} className="primary" onClick={() => void persist('save')}>
           {say('common.save')}
         </button>
@@ -711,6 +721,7 @@ function relationBehind(section: PageMetric | PageList | PageBreakdown, relation
 }
 
 function SectionRow({
+  layout,
   draft,
   section,
   index,
@@ -721,6 +732,7 @@ function SectionRow({
   setOpen,
 }: {
   draft: PageDraft;
+  layout: boolean;
   section: Section;
   index: number;
   relations: Relation[];
@@ -953,93 +965,105 @@ function SectionRow({
           }}
         />
       ) : null}
-      {section.kind === 'list' ? (
-        <Dropdown
-          ariaLabel={say('tableSizing')}
-          value={section.sizing ?? 'fit'}
-          items={[
-            { value: 'fit', label: say('fitColumns') },
-            { value: 'scroll', label: say('scrollColumns') },
-          ]}
-          onValueChange={(value) => {
-            if (value === 'scroll') section.sizing = 'scroll';
-            else delete section.sizing;
-            draw();
-          }}
-        />
-      ) : null}
-      {isFields ? (
-        <div className="pb-cols">
-          <Dropdown
-            ariaLabel={say('fieldColumns')}
-            value={String(section.columns ?? '')}
-            items={[
-              { value: '', label: 'fit', detail: say('asManyAsTheWidth') },
-              ...FIELD_COLUMNS.map((n) => ({
-                value: String(n),
-                label: say('col', { n }),
-                detail: n === 1 ? say('oneUnderAnother') : say('acrossFilledLeftToRight', { n }),
-              })),
-            ]}
-            onValueChange={(v) => {
-              section.columns = FIELD_COLUMNS.find((n) => String(n) === v);
-              draw();
-            }}
-          />
-        </div>
-      ) : null}
-      <div className="pb-width">
-        <Dropdown
-          ariaLabel={say('width')}
-          value={section.width ?? 'full'}
-          items={WIDTHS.map((w) => ({ value: w, label: w, detail: WIDTH_MEANS[w] }))}
-          onValueChange={(w) => {
-            section.width = WIDTHS.find((width) => width === w);
-            draw();
-          }}
-        />
-      </div>
-      <Dropdown
-        ariaLabel={say('sectionRegion')}
-        value={section.region ?? 'main'}
-        items={[
-          { value: 'main', label: say('main') },
-          { value: 'aside', label: say('aside') },
-        ]}
-        onValueChange={(region) => {
-          if (region === 'aside') section.region = 'aside';
-          else delete section.region;
-          draw();
-        }}
-      />
-      <details className="pb-advanced">
-        <summary>{say('spacing')}</summary>
-        {(['offsetLeft', 'offsetRight'] as const).map((key) => {
-          const isLeft = key === 'offsetLeft';
-          const side = say(isLeft ? 'left' : 'right');
-          const glyph = isLeft ? '⇥' : '⇤';
-          return (
-            <div key={key} className="pb-width pb-offset">
+      {layout && (
+        <div className="pb-layout-controls">
+          {section.kind === 'list' ? (
+            <div className="pb-cols">
+              <span>{say('tableSizing')}</span>
               <Dropdown
-                ariaLabel={say('offset', { side })}
-                value={section[key] ?? ''}
+                ariaLabel={say('tableSizing')}
+                value={section.sizing ?? 'fit'}
                 items={[
-                  { value: '', label: `${glyph} 0`, detail: say('flushWithTheRow') },
-                  ...OFFSETS.map((o) => ({
-                    value: o,
-                    label: `${glyph} ${OFFSET_SHORT[o]}`,
-                    detail: say('ofEmptySpace', { offset: OFFSET_MEANS[o] }),
-                  })),
+                  { value: 'fit', label: say('fitColumns') },
+                  { value: 'scroll', label: say('scrollColumns') },
                 ]}
-                onValueChange={(o) => {
-                  section[key] = OFFSETS.find((offset) => offset === o);
+                onValueChange={(value) => {
+                  if (value === 'scroll') section.sizing = 'scroll';
+                  else delete section.sizing;
                   draw();
                 }}
               />
             </div>
-          );
-        })}
-      </details>
+          ) : null}
+          {isFields ? (
+            <div className="pb-cols">
+              <span>{say('fieldColumns')}</span>
+              <Dropdown
+                ariaLabel={say('fieldColumns')}
+                value={String(section.columns ?? '')}
+                items={[
+                  { value: '', label: 'fit', detail: say('asManyAsTheWidth') },
+                  ...FIELD_COLUMNS.map((n) => ({
+                    value: String(n),
+                    label: say('col', { n }),
+                    detail: n === 1 ? say('oneUnderAnother') : say('acrossFilledLeftToRight', { n }),
+                  })),
+                ]}
+                onValueChange={(v) => {
+                  section.columns = FIELD_COLUMNS.find((n) => String(n) === v);
+                  draw();
+                }}
+              />
+            </div>
+          ) : null}
+          <div className="pb-width">
+            <span>{say('width')}</span>
+            <Dropdown
+              ariaLabel={say('width')}
+              value={section.width ?? 'full'}
+              items={WIDTHS.map((w) => ({ value: w, label: w, detail: WIDTH_MEANS[w] }))}
+              onValueChange={(w) => {
+                section.width = WIDTHS.find((width) => width === w);
+                draw();
+              }}
+            />
+          </div>
+          <div className="pb-cols">
+            <span>{say('sectionRegion')}</span>
+            <Dropdown
+              ariaLabel={say('sectionRegion')}
+              value={section.region ?? 'main'}
+              items={[
+                { value: 'main', label: say('main') },
+                { value: 'aside', label: say('aside') },
+              ]}
+              onValueChange={(region) => {
+                if (region === 'aside') section.region = 'aside';
+                else delete section.region;
+                draw();
+              }}
+            />
+          </div>
+          <details className="pb-advanced">
+            <summary>{say('spacing')}</summary>
+            {(['offsetLeft', 'offsetRight'] as const).map((key) => {
+              const isLeft = key === 'offsetLeft';
+              const side = say(isLeft ? 'left' : 'right');
+              const glyph = isLeft ? '⇥' : '⇤';
+              return (
+                <div key={key} className="pb-width pb-offset">
+                  <Dropdown
+                    ariaLabel={say('offset', { side })}
+                    value={section[key] ?? ''}
+                    items={[
+                      { value: '', label: `${glyph} 0`, detail: say('flushWithTheRow') },
+                      ...OFFSETS.map((o) => ({
+                        value: o,
+                        label: `${glyph} ${OFFSET_SHORT[o]}`,
+                        detail: say('ofEmptySpace', { offset: OFFSET_MEANS[o] }),
+                      })),
+                    ]}
+                    onValueChange={(o) => {
+                      section[key] = OFFSETS.find((offset) => offset === o);
+                      draw();
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </details>
+        </div>
+      )}
       <div className="pb-section-actions">
         {/* Hidden, not removed: removing throws away the columns, the order and the title. */}
         <button
