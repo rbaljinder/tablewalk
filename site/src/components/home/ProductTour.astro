@@ -1,0 +1,95 @@
+---
+import { Icon, Tabs, TabItem } from '@astrojs/starlight/components';
+import CopyCode from './CopyCode.astro';
+
+const views = [
+  {
+    tab: 'Queries', title: 'Filter in one line.',
+    text: 'Start with a table, then add conditions and a sort order. This query puts the largest invoices first. Follow a foreign key with a dot to filter on a customer’s country. Select SQL to inspect the statement that runs.',
+    example: 'invoice total >= 500 sort total desc',
+    image: 'query.webp?v=7', alt: 'Invoice grid with an active total filter and descending sort',
+    link: '/docs/query/', action: 'Learn the query language',
+  },
+  {
+    tab: 'Records', title: 'See what points to a row.',
+    text: 'An invoice stores a customer ID. Open that customer and the Related panel shows all six invoices and three work orders. Follow any link, then go back to the exact filter you left.',
+    example: 'customer name = "Harbour Freight"',
+    image: 'record.webp?v=7', alt: 'Harbour Freight with invoices beneath the record and counts in Related',
+    link: '/docs/browsing/#a-record', action: 'Browse related records',
+  },
+  {
+    tab: 'Charts', title: 'Go from a count to the rows.',
+    text: 'Group the sample invoices by status. Of the 907 invoices, 536 are paid. In the app, click the paid bar to see those rows, then export the matches to Excel, CSV, or JSON.',
+    example: 'invoice count by status',
+    image: 'chart.webp?v=1', alt: 'Bar chart showing 102 draft, 233 issued, 536 paid, and 36 void invoices',
+    link: '/docs/query/#breakdowns', action: 'Build a breakdown',
+  },
+  {
+    tab: 'SQL', title: 'Keep reports in SQL files.',
+    text: 'Open a folder of .sql files, complete column names from your schema, and bind parameters without editing a statement. Run a saved report from the workbench, the CLI, or an agent.',
+    example: 'SELECT id, total FROM invoice WHERE status = :status ORDER BY total DESC LIMIT 20',
+    image: 'sql.webp?v=6', alt: 'SQL workbench with a folder of reports, named parameters, and query results',
+    link: '/docs/browsing/#sql-workbench-and-sql-workspaces', action: 'Open the SQL workbench',
+  },
+  {
+    tab: 'Diagnostics', title: 'Find the missing index.',
+    text: 'A slow walk from customer to invoice can point to an unindexed foreign key. Check the schema for missing indexes, inspect live scans and pool usage, and review suggested SQL before changing anything.',
+    example: 'npx tablewalk ./app.db --lint',
+    image: 'shapecheck.webp?v=6', alt: 'Schema checks with unindexed foreign keys and suggested CREATE INDEX statements',
+    link: '/docs/browsing/#checking-the-shape-live-health-and-join-paths', action: 'Check database health',
+  },
+  {
+    tab: 'Editing', title: 'Review every change.',
+    text: 'Browsing starts read-only. Allow writes for one connection, then enable editing in the browser. Review old and new values alongside the SQL before applying. If a teammate changed the row, resolve conflicts field by field.',
+    image: 'write.webp?v=6', alt: 'Change review showing an email address before and after editing and the parameterized UPDATE',
+    link: '/docs/writing/', action: 'Set up safe editing',
+  },
+];
+---
+
+<section id="tour" aria-labelledby="tour-heading">
+  <p class="eyebrow">Product tour</p>
+  <h2 id="tour-heading">Inside tablewalk</h2>
+  <Tabs>
+    {views.map(view => (
+      <TabItem label={view.tab}>
+        <div class="split feature">
+          <div class="shot">
+            <img src={`/shots/${view.image}`} alt={view.alt} width="1360" height="900" loading={view === views[0] ? 'eager' : 'lazy'} />
+          </div>
+          <div>
+            <h3>{view.title}</h3>
+            <p>{view.text}</p>
+            {view.example && <CopyCode text={view.example} label={`Copy ${view.tab} example`} />}
+            <a class="read" href={view.link}>{view.action} <Icon name="right-arrow" /></a>
+          </div>
+        </div>
+      </TabItem>
+    ))}
+  </Tabs>
+</section>
+
+<style>
+  .feature { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+  .feature :global(.command) { margin-top: 1.5rem; }
+  .shot {
+    padding: clamp(.75rem, 2vw, 1.8rem);
+    border-radius: .8rem;
+    background: radial-gradient(color-mix(in srgb, var(--sl-color-accent) 15%, transparent) 1px, transparent 1px) 0 0 / 13px 13px,
+      var(--sl-color-accent-low);
+  }
+  .shot :global(.tw-zoom) { width: 100%; box-shadow: 0 8px 25px #1424451a; }
+  .shot img { width: 100%; }
+  h3 { font: 530 clamp(1.9rem, 3vw, 2.6rem)/1.08 var(--display); letter-spacing: -.035em; color: var(--sl-color-white); margin-bottom: 1rem; }
+  #tour :global([role=tablist]) { margin-bottom: 2rem; }
+  #tour :global([role=tab]) { padding: .75rem clamp(.625rem, 2vw, 1.75rem); }
+  @media (max-width: 62rem) {
+    .feature { grid-template-columns: 1fr; }
+    .shot { order: 2; }
+  }
+  @media (max-width: 43rem) {
+    #tour :global([role=tablist]) { display: grid; grid-template-columns: repeat(3, 1fr); border: 0; gap: .3rem; }
+    #tour :global([role=tab]) { width: 100%; justify-content: center; font-size: .84rem; border-radius: .4rem; background: var(--sl-color-gray-7); box-shadow: none; padding: .65rem .25rem; }
+    #tour :global([role=tab][aria-selected=true]) { color: var(--sl-color-text-accent); background: var(--sl-color-accent-low); }
+  }
+</style>

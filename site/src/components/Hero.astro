@@ -1,6 +1,7 @@
 ---
 import { Icon } from '@astrojs/starlight/components';
 import { version } from '../../../package.json';
+import CopyCode from './home/CopyCode.astro';
 import Trail from './Trail.astro';
 
 const { id, entry } = Astro.locals.starlightRoute;
@@ -30,16 +31,15 @@ const databases = [
         <h1 id="_top" data-page-title set:html={title} />
         <p set:html={tagline} />
         <div class="actions" id="try-it-in-one-command">
-          <a class="start" href="/docs/getting-started/">Get started <Icon name="right-arrow" size="1.25rem" /></a>
-          <div class="command">
-            <code>npx tablewalk --demo</code>
-            <button type="button" aria-label="Copy demo command" title="Copy demo command" hidden>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/>
-              </svg>
-            </button>
-            <span role="status"></span>
-          </div>
+          <a class="start" href="#demo">Try the demo <Icon name="right-arrow" size="1.15rem" /></a>
+          <CopyCode text="npx tablewalk --demo" label="Copy demo command" prompt />
+        </div>
+        <div class="entry-links">
+          <a href="/docs/getting-started/">Getting started</a>
+          <span aria-hidden="true">·</span>
+          <a href="/docs/desktop/">Desktop app</a>
+          <span aria-hidden="true">·</span>
+          <a href="#agents">For agents</a>
         </div>
       </div>
       <Trail />
@@ -53,32 +53,11 @@ const databases = [
   </>
 )}
 
-<script>
-  const copy = document.querySelector<HTMLButtonElement>('.command button');
-  if (copy) {
-    const code = document.querySelector('.command code')!;
-    const status = document.querySelector('.command [role=status]')!;
-    let timer: number;
-    copy.hidden = false;
-    copy.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(code.textContent!);
-        status.textContent = 'Copied!';
-      } catch {
-        window.getSelection()?.selectAllChildren(code);
-        status.textContent = 'Selected for copying';
-      }
-      clearTimeout(timer);
-      timer = window.setTimeout(() => (status.textContent = ''), 2200);
-    });
-  }
-</script>
-
 <style>
   .missing { text-align: center; margin-block: 6rem; }
-  .intro { display: grid; grid-template-columns: 47% 53%; align-items: center; padding-block: 2.25rem 3rem; }
+  .intro { display: grid; grid-template-columns: 47% 53%; align-items: center; padding-block: 1.75rem 2.4rem; }
   .copy { padding-block: 1.25rem; }
-  .release, .actions, .start, .command, .databases, .databases li { display: flex; align-items: center; }
+  .release, .actions, .start, .databases, .databases li { display: flex; align-items: center; }
   .release {
     width: fit-content;
     color: var(--sl-color-gray-2);
@@ -113,7 +92,7 @@ const databases = [
     text-wrap: pretty;
   }
   .actions { gap: .875rem; flex-wrap: wrap; margin-top: 2rem; }
-  .start, .command { border-radius: .5rem; min-height: 3rem; box-shadow: 0 2px 3px #15245809; }
+  .start { border-radius: .5rem; min-height: 3rem; box-shadow: 0 2px 3px #15245809; }
   .start {
     padding: .65rem 1.2rem;
     font-size: .975rem;
@@ -124,51 +103,27 @@ const databases = [
     background: var(--sl-color-accent);
   }
   .start:hover { background: var(--sl-color-accent-high); }
-  .command {
-    padding-left: .9rem;
-    gap: .7rem;
-    position: relative;
-    background: var(--tw-surface);
-    border: 1px solid var(--sl-color-gray-5);
-    color: var(--sl-color-white);
-    font-size: .89rem;
-  }
-  .command::before { content: '$'; font-family: var(--sl-font-mono); color: var(--sl-color-gray-3); }
-  code { user-select: all; white-space: nowrap; }
-  button {
-    border: 0;
-    background: none;
-    cursor: pointer;
-    padding: .7rem .85rem .7rem .55rem;
-    color: var(--sl-color-gray-3);
-    line-height: 0;
-  }
-  button:hover { color: var(--sl-color-accent); }
-  [role='status']:not(:empty) {
-    position: absolute;
-    bottom: 110%;
-    right: 0;
-    color: var(--sl-color-black);
-    background: var(--sl-color-white);
-    padding: .25rem .6rem;
-    border-radius: .3rem;
-    font-size: .75rem;
-  }
+  .start :global(svg) { transform: rotate(90deg); }
+  .entry-links { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin-top: 1.05rem; font-size: .875rem; color: var(--sl-color-gray-3); }
+  .entry-links a { color: var(--sl-color-gray-2); font-weight: 510; text-decoration: none; }
+  .entry-links a:hover { color: var(--sl-color-accent); text-decoration: underline; text-underline-offset: .2em; }
   .databases {
     list-style: none;
     justify-content: space-between;
     gap: 1.5rem;
     margin: 0;
-    padding: 1.65rem 1.5%;
+    padding: 1.35rem 1.5%;
     border-block: 1px solid var(--sl-color-hairline);
   }
   .databases li { font-size: clamp(.97rem, 1.4vw, 1.17rem); letter-spacing: -.028em; font-weight: 600; gap: .5em; color: var(--sl-color-gray-2); }
   .databases i { width: 1.55em; height: 1.55em; mask: center / contain no-repeat; background: currentColor; }
   @media (min-width: 55rem) and (max-width: 69rem) {
-    .command { padding-left: .6rem; gap: .25rem; font-size: .8rem; }
-    .start { padding-inline: .675rem; gap: .4rem; }
+    .start { padding-inline: .6rem; gap: .35rem; font-size: .9rem; }
     .actions { gap: .5rem; }
-    .command button { padding-inline: .35rem .6rem; }
+  }
+  @media (min-width: 55rem) and (max-width: 58rem) {
+    .actions :global(.prompt)::before { display: none; }
+    .actions .start { gap: .2rem; padding-inline: .5rem; }
   }
   @media (max-width: 55rem) {
     .intro { grid-template-columns: 100%; padding-block: 1.75rem; gap: .75rem; }
@@ -181,7 +136,9 @@ const databases = [
   @media (max-width: 32rem) {
     .intro { padding-block: 1rem 1.5rem; gap: 0; }
     .actions { margin-top: 1.35rem; gap: .7rem; }
-    .start, .command { width: 100%; justify-content: center; min-height: 2.85rem; }
+    .start, .actions :global(.command) { width: 100%; justify-content: center; min-height: 2.85rem; }
+    .actions :global(.command button) { margin-left: .5rem; }
+    .entry-links { justify-content: center; gap: .4rem; font-size: .795rem; }
     .databases { grid-template-columns: repeat(2, 1fr); padding-inline: 5%; }
     .databases li { justify-content: start; }
   }

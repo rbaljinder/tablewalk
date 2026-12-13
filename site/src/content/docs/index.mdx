@@ -10,9 +10,20 @@ next: false
 editUrl: false
 hero:
   title: Follow the <em>data.</em>
-  tagline: A local database browser that turns foreign keys into links. Explore related records, run queries, and connect coding agents over MCP. Read-only by default.
+  tagline: A local database browser that turns foreign keys into links. Follow a customer to their invoices, products, and shipments without writing a join. Read-only by default.
 ---
 
+import RecordWalk from '../../components/home/RecordWalk.astro';
+import ProductTour from '../../components/home/ProductTour.astro';
+import Agents from '../../components/home/Agents.astro';
+import Connect from '../../components/home/Connect.astro';
 import GuideIndex from '../../components/GuideIndex.astro';
+import '../../styles/home.css';
 
-<GuideIndex agentDescription="Use twenty-eight tools to inspect schemas, query rows, and edit writable databases." />
+<div class="not-content landing">
+  <RecordWalk />
+  <ProductTour />
+  <Agents description="Tablewalk gives coding agents twenty-eight tools over MCP. Ask what references a customer, which columns are missing indexes, or how two schemas differ." />
+  <Connect />
+  <GuideIndex />
+</div>
