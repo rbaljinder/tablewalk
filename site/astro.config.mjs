@@ -51,7 +51,6 @@ export default defineConfig({
       },
       editLink: { baseUrl: 'https://github.com/rbaljinder/tablewalk/edit/main/site/' },
       components: {
-        ThemeProvider: './src/components/ThemeProvider.astro',
         Header: './src/components/Header.astro',
         Hero: './src/components/Hero.astro',
         MarkdownContent: './src/components/MarkdownContent.astro',
