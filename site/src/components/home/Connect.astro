@@ -1,0 +1,46 @@
+---
+import { Icon, Tabs, TabItem } from '@astrojs/starlight/components';
+import CopyCode from './CopyCode.astro';
+const targets = [
+  ['SQLite', './app.db', 'Use the path to an existing SQLite database. Tablewalk reads the schema when it connects.'],
+  ['PostgreSQL', 'postgres://user@localhost:5432/app', 'Replace the user, host, and database name. For production, use a database role with read-only access.'],
+  ['Files', './exports/', 'Open a folder of CSV, TSV, or NDJSON files as a temporary SQLite database. Tablewalk infers keys and relationships from the data and column names.'],
+  ['Config', '--config ./tablewalk.json', 'Save named connections in one file to switch between local, staging, and production while keeping your place.'],
+];
+---
+
+<section class="split" id="connect" aria-labelledby="connect-heading">
+  <div>
+    <p class="eyebrow">Getting started</p>
+    <h2 id="connect-heading">Open your own data.</h2>
+    <p>Run tablewalk with Node.js 24.22.1 or newer. Add <code>--open</code> to launch the browser. The server listens on your machine only by default.</p>
+    <a class="read" href="/docs/getting-started/#what-you-can-open">See all supported sources <Icon name="right-arrow" /></a>
+  </div>
+  <div class="setup">
+    <Tabs>
+      {targets.map(([label, target, note]) => (
+        <TabItem label={label}>
+          <CopyCode text={`npx tablewalk ${target} --open`} label={`Copy ${label} command`} prompt />
+          <p>{note}</p>
+        </TabItem>
+      ))}
+    </Tabs>
+    <div class="alternatives">
+      <a href="/docs/desktop/">Desktop app for macOS, Windows, and Linux <Icon name="right-arrow" /></a>
+      <a href="/docs/deploying/">Run with Docker <Icon name="right-arrow" /></a>
+    </div>
+  </div>
+</section>
+
+<style>
+  #connect { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+  .setup :global([role=tab]) { font-size: .9rem; padding: .65rem 1rem; }
+  .setup p { font-size: .94rem; margin: 1rem 0 1.375rem; }
+  .alternatives a { display: flex; gap: 1rem; justify-content: space-between; align-items: center; color: var(--sl-color-white); font-weight: 540; padding-block: .75rem; font-size: .925rem; border-top: 1px solid var(--sl-color-hairline); text-decoration: none; }
+  .alternatives :global(svg) { flex: none; color: var(--sl-color-text-accent); }
+  .alternatives a:hover { color: var(--sl-color-text-accent); }
+  @media (max-width: 62rem) { #connect { grid-template-columns: 1fr; } }
+  @media (max-width: 32rem) {
+    .setup :global([role=tab]) { font-size: .79rem; padding-inline: .34rem; }
+  }
+</style>

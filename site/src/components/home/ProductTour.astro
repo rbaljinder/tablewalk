@@ -1,0 +1,115 @@
+---
+import { Icon, Tabs, TabItem } from '@astrojs/starlight/components';
+import CopyCode from './CopyCode.astro';
+
+const demoSize = { width: 2040, height: 1350 };
+const workbenchSize = { width: 1280, height: 800 };
+const views = [
+  {
+    tab: 'Queries', title: 'Filter in one line.',
+    text: 'Start with a table, then add conditions and a sort order. This query puts the largest invoices first. Follow a foreign key with a dot to filter on a customer’s country. Select SQL to inspect the statement that runs.',
+    example: 'invoice total >= 500 sort total desc',
+    size: demoSize, image: 'query.webp?v=7', alt: 'Invoice grid with an active total filter and descending sort',
+    link: '/docs/query/', action: 'Learn the query language',
+  },
+  {
+    tab: 'Records', title: 'See what points to a row.',
+    text: 'An invoice stores a customer ID. Open that customer and the Related panel shows all six invoices and three work orders. Follow any link, then go back to the exact filter you left.',
+    example: 'customer name = "Harbour Freight"',
+    size: demoSize, image: 'record.webp?v=7', alt: 'Harbour Freight with invoices beneath the record and counts in Related',
+    link: '/docs/browsing/#a-record', action: 'Browse related records',
+  },
+  {
+    tab: 'Search', title: 'Find a record by name.',
+    text: 'Press ⌘K or Ctrl+K in the app and type Harbour. Matching rows appear as you type, even if you don’t know which table to open. Try an email address or UUID, too.',
+    image: 'palette-records.webp?v=1', alt: 'Command palette showing customers whose names include Harbour, with the table and row ID for each match',
+    link: '/docs/browsing/#search-across-tables', action: 'Search across tables',
+  },
+  {
+    tab: 'Charts', title: 'Which country was billed the most?',
+    text: 'Follow each invoice to its customer and group the totals by country. In the app, switch between bar, line, and donut charts. Click a bar to open the invoices behind that total.',
+    example: 'invoice sum total as billed, count by customer_id.country_code.name as country sort billed desc',
+    size: demoSize, image: 'breakdown-charts.webp?v=2', alt: 'Invoice totals by country with India first at 792,637 across 72 invoices',
+    link: '/docs/query/#breakdowns', action: 'Build a breakdown',
+  },
+  {
+    tab: 'SQL', title: 'Keep reports in SQL files.',
+    text: 'Open a folder of .sql files and set parameters like :status without editing the query. Download the results as an Excel workbook (.xlsx) or a CSV file.',
+    example: 'SELECT id, total FROM invoice WHERE status = :status ORDER BY total DESC LIMIT 20',
+    image: 'sql.webp?v=6', alt: 'SQL workbench with a folder of reports, named parameters, and query results',
+    link: '/docs/browsing/#sql-workbench-and-sql-workspaces', action: 'Open the SQL workbench',
+  },
+  {
+    tab: 'Plans', title: 'See how a query runs.',
+    text: 'Choose Explain to find scans, index lookups, and sorts. Here SQLite scans the invoices and looks up each customer by primary key. The final step sorts the results.',
+    image: 'explain.webp?v=1', alt: 'SQL workbench showing three steps in a SQLite query plan, including a scan and a primary key lookup',
+    link: '/docs/browsing/#read-a-query-plan', action: 'Read a query plan',
+  },
+  {
+    tab: 'Health', title: 'Why are reads waiting?',
+    text: 'All eight read connections are busy and three requests are waiting. Open Check the shape to inspect the queue, timeouts, and pool usage alongside index and scan health.',
+    image: 'pool-health.webp?v=1', alt: 'Connection pool diagnostics showing eight read connections in use, three waiting requests, and one timeout',
+    link: '/docs/browsing/#checking-the-shape-live-health-and-join-paths', action: 'Check database health',
+  },
+  {
+    tab: 'Editing', title: 'Review every change.',
+    text: 'Browsing starts read-only. Allow writes for one connection, then enable editing in the browser. Review old and new values alongside the SQL before applying. If a teammate changed the row, resolve conflicts field by field.',
+    image: 'write.webp?v=6', alt: 'Change review showing an email address before and after editing and the parameterized UPDATE',
+    link: '/docs/writing/', action: 'Set up safe editing',
+  },
+];
+---
+
+<section id="tour" aria-labelledby="tour-heading">
+  <p class="eyebrow">Product tour</p>
+  <h2 id="tour-heading">Inside tablewalk</h2>
+  <Tabs>
+    {views.map(view => (
+      <TabItem label={view.tab}>
+        <div class="split feature">
+          <div class="shot">
+            <img src={`/shots/${view.image}`} alt={view.alt} {...(view.size ?? workbenchSize)} loading={view === views[0] ? 'eager' : 'lazy'} />
+          </div>
+          <div>
+            <h3>{view.title}</h3>
+            <p>{view.text}</p>
+            {view.example && <CopyCode text={view.example} label={`Copy ${view.tab} example`} />}
+            {view.example && ['Queries', 'Records', 'Charts', 'SQL'].includes(view.tab) && (
+              <a class="read try" href="#demo" data-sample={view.example.replace(':status', "'paid'")}
+                data-language={view.tab === 'SQL' ? 'sql' : 'tablewalk'}>
+                {view.tab === 'SQL' ? 'Run for paid invoices' : 'Run in demo'} <Icon name="right-arrow" />
+              </a>
+            )}
+            <a class="read" href={view.link}>{view.action} <Icon name="right-arrow" /></a>
+          </div>
+        </div>
+      </TabItem>
+    ))}
+  </Tabs>
+</section>
+
+<style>
+  .feature { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+  .feature :global(.command) { margin-top: 1.5rem; }
+  .try { margin-right: 1.35rem; }
+  .shot {
+    padding: clamp(.75rem, 2vw, 1.8rem);
+    border-radius: .8rem;
+    background: radial-gradient(color-mix(in srgb, var(--sl-color-accent) 15%, transparent) 1px, transparent 1px) 0 0 / 13px 13px,
+      var(--sl-color-accent-low);
+  }
+  .shot :global(.tw-zoom) { width: 100%; box-shadow: 0 8px 25px #1424451a; }
+  .shot img { width: 100%; }
+  h3 { font: 530 clamp(1.9rem, 3vw, 2.6rem)/1.08 var(--display); letter-spacing: -.035em; color: var(--sl-color-white); margin-bottom: 1rem; }
+  #tour :global([role=tablist]) { margin-bottom: 2rem; }
+  #tour :global([role=tab]) { padding: .75rem clamp(.625rem, 2vw, 1.75rem); }
+  @media (max-width: 62rem) {
+    .feature { grid-template-columns: 1fr; }
+    .shot { order: 2; }
+  }
+  @media (max-width: 52rem) {
+    #tour :global([role=tablist]) { display: grid; grid-template-columns: repeat(4, 1fr); border: 0; gap: .3rem; }
+    #tour :global([role=tab]) { width: 100%; justify-content: center; font-size: clamp(.73rem, 3.2vw, .84rem); border-radius: .4rem; background: var(--sl-color-gray-7); box-shadow: none; padding: .65rem .1rem; }
+    #tour :global([role=tab][aria-selected=true]) { color: var(--sl-color-text-accent); background: var(--sl-color-accent-low); }
+  }
+</style>

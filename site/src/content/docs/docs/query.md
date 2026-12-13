@@ -3,15 +3,23 @@ title: Query language
 description: The one-line language in tablewalk's query bar. A table, then conditions, paths through foreign keys, counts and dates, compiled to one bounded SQL statement.
 ---
 
-The query bar takes a table name and then, in plain words, what you want from it.
+Start with a table name, add a filter, then choose how to sort the results. Try this in the [browser demo](/#demo) or [start the full app locally](/docs/getting-started/#start-the-demo).
 
 ```text
-invoice total > 500 and customer_id.country_code.name = Australia sort total desc
+invoice total >= 500 sort total desc
 ```
 
-Every query compiles to one SQL statement, which runs read-only and with a row limit. **SQL** in the top bar shows the statement it compiled to, and multi-token queries and breakdowns you run are remembered per database in `⌘K` so you can re-run them across sibling environments. Press `?` in the app for this grammar with examples built from your own tables, and `Tab` or `Ctrl+Space` in the bar to complete a table, column, foreign-key dot-path (`customer_id.` completes columns on `customer`), `CHECK` or enum value after `=` / `in (`, or date window.
+The result includes invoices for at least 500, largest first. To keep only Australian customers, follow the foreign keys from the invoice to the customer and then the country.
 
-![The SQL workbench with an attached .sql folder workspace, syntax highlighting, inline parameter bar, and walkable results](/shots/sql.webp?v=6)
+```text
+invoice total >= 500 and customer_id.country_code.name = Australia sort total desc
+```
+
+Each query compiles to one read-only SQL statement with a row limit. Select **SQL** to inspect it.
+
+- Press `Tab` or `Ctrl+Space` to complete names, paths, allowed values, or date windows. For example, `customer_id.` suggests columns on `customer`.
+- Press `?` for examples using your own schema.
+- Press `⌘K` or `Ctrl+K` to rerun recent queries and breakdowns, including across sibling environments.
 
 ## Filters
 
@@ -32,7 +40,7 @@ A condition comes straight after the table. `where` (or `filter`) may go before 
 Combine them with `and`, `or` and parentheses. `and` binds tighter than `or`:
 
 ```text
-invoice (status = issued or status = overdue) and total > 1000
+invoice (status = issued or status = draft) and total > 1000
 ```
 
 A typo is caught before anything runs, with the likely fix: `"totl" is not a column on invoice. Did you mean "total"?`
@@ -91,31 +99,34 @@ A date phrase is a window, so `invoice_date = last 30 days` keeps the rows insid
 
 ## Breakdowns
 
-`by` turns a query into counts and sums by something, the `GROUP BY` question:
+Use `by` to group rows and calculate a count, sum, or average for each group. Try these examples in the [browser demo](/#demo).
 
 ```text
 invoice count by status
 invoice count, sum total as billed by month invoice_date sort billed desc limit 12
-invoice sum total by customer_id.country_code.name as country
+invoice sum total as billed, count by customer_id.country_code.name as country sort billed desc
 ```
 
-- Measures: `count`, `count distinct <column>`, `sum`, `avg`, `min` and `max`, several at once with commas.
-- A date can be grouped by `day`, `month`, `quarter` or `year`.
-- Up to three things to group by, and a path works as one of them.
-- Toggle **Chart** in the breakdown header to switch between horizontal **Bar**, **Line** (auto-selected for time buckets), and **Donut** views, pick any numeric measure, and click any bar, point, or slice to drill down into the matching rows.
+The third query follows each invoice to its customer and then to the customer’s country. India appears first in the demo, with 792,637 billed across 72 invoices.
 
-![Interactive breakdown bar chart grouping invoice totals by country via foreign-key path, with Bar, Line, and Donut toggles and live share readout](/shots/breakdown-charts.webp?v=1)
+- Combine `count`, `count distinct <column>`, `sum`, `avg`, `min`, and `max` by separating measures with commas.
+- Group dates by `day`, `month`, `quarter`, or `year`.
+- Group by up to three columns or paths.
+
+In the full app, select **Chart** and choose a numeric measure. Switch between **Bar**, **Line**, and **Donut** views. Time groups start in **Line** view. Click a bar, point, or slice to see the rows behind it.
+
+![Bar chart of invoice totals by country with the amount billed and invoice count for each country](/shots/breakdown-charts.webp?v=2)
 
 ## When it cannot say it
 
 The language covers filtering, walking and counting. For window functions, CTEs, self-joins or multi-statement SQL files, open the drag-resizable SQL workbench (`⌘⇧↵` or **SQL** in the top bar). **Edit** in the SQL panel starts it from the statement your query compiled to, and **Plan** opens its execution plan directly.
 
-- **Syntax highlighting and schema-aware autocomplete** — dialect-aware SQL highlighting for PostgreSQL and SQLite, plus `Ctrl+Space` and live completions for tables, columns, statement-scoped aliases, CTEs, foreign-key `JOIN … ON` clauses, named `:params` and dialect functions (silent inside comments and string literals).
-- **Connection-scoped `.sql` workspaces and history** — open **Files** to attach a local `.sql` folder (on loopback, or via `--sql-dir` / `"sqlDir"` in `tablewalk.json`) or **Import folder…** in the browser, work across multiple file and scratch console tabs with `⌘S` save, and browse per-database execution **History**. Sibling environments share the same workspace folder automatically, and workspace `.sql` files are also runnable from the [CLI](/docs/cli/#agents) (`--sql-file`, `--param`, `--out`) and [MCP](/docs/mcp/#exporting-data).
-- **Statement-at-caret, multi-statement scripts and inline parameters** — `⌘↵` runs your selection or the statement under the caret; multi-statement files also offer **Run script** (executing statements in sequence and stopping on the first error). Any `:param` or `{{param}}` placeholder opens an inline parameter bar remembered per database.
-- **Explain, Verify DDL and Compare envs** — **Explain** inspects `EXPLAIN` (PostgreSQL) or `EXPLAIN QUERY PLAN` (SQLite) without executing writes or returning rows, highlighting sequential scans (`seq scan`) and index seeks (`index`); **Verify DDL** dry-runs candidate `CREATE`, `ALTER`, `DROP` or `COMMENT ON` statements in an isolated SQLite copy or rolled-back PostgreSQL transaction and reports structural schema changes and new `lint` findings; and when sibling environments (`local`, `staging`, `prod`) exist, **Compare envs** runs a read-only `SELECT` across every tier in parallel with an inline **Diff envs** row-diff view.
-- **Exports and numeric aggregates** — copy raw SQL results as CSV, JSON, Markdown, `INSERT` or `IN (…)`, download `.csv` or native Excel `.xlsx`, and inspect automatic `sum / avg / min / max` aggregates beneath the result grid.
+![The SQL workbench with a folder of queries, a named parameter, and query results](/shots/sql.webp?v=6)
 
-A statement runs read-only, the same as a query. See [Writing](/docs/writing/) for the one exception, and [Browsing](/docs/browsing/#sql-workbench-and-sql-workspaces) for more on workspaces and grid ergonomics.
+For a query you run regularly, save a `.sql` file in a [workspace](/docs/browsing/#sql-workbench-and-sql-workspaces). You can run it with named parameters from the [command line](/docs/cli/#running-and-exporting-sql-files) or [MCP](/docs/mcp/#exporting-data).
+
+- **Explain** shows the plan without returning rows. Look for sequential scans and index seeks on PostgreSQL or SQLite.
+- **Verify DDL** tests schema changes in a separate SQLite copy or a PostgreSQL transaction that rolls back. Review the schema diff and any new lint findings before [enabling writes](/docs/writing/).
+- **Compare envs** runs a read-only `SELECT` across sibling environments. Choose **Diff envs** to see which rows changed.
 
 ![The SQL editor showing a visual execution plan with sequential scan and index badges alongside Verify DDL and Compare envs](/shots/explain.webp?v=6)

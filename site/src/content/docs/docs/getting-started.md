@@ -1,32 +1,77 @@
 ---
 title: Getting started
-description: Open a SQLite file or a PostgreSQL database in tablewalk with one command, and find your way around the first page.
+description: Try tablewalk with a sample database, follow a customer to an invoice, then open your own database or export.
 ---
 
-tablewalk is one command that serves a database browser on your own machine.
+[Try the sample database in your browser](/#demo) with no setup. Use **Full screen** to expand the demo. Select a row to open the record, follow a linked field to its parent, or choose a table under **Related** to see the rows that point back to it. **Rows** returns to the list. **Back** retraces your steps.
+
+The browser demo runs a read-only copy of SQLite on your device. Tablewalk queries can page through the sample tables. SQL and grouped results show up to 120 rows and let you inspect the returned fields.
+
+For the full app, start the demo locally. You’ll need **Node.js 24.22.1 or newer** for the command line. The [desktop app](/docs/desktop/) includes its own runtime.
+
+## Start the demo
+
+Run this command in a terminal and leave it running while you explore.
 
 ```sh
-npx tablewalk ./data/app.db
+npx tablewalk --demo
 ```
 
-It needs Node.js 24.22.1 or newer, and there is no build step. The server prints the address it listens on, `http://localhost:4111` by default, bound to `127.0.0.1` so nothing beyond your machine can reach it.
+tablewalk builds a temporary SQLite database and opens it in your browser. If the tab doesn’t open, use the address printed in the terminal, usually `http://localhost:4111`. The server listens on your machine only by default.
+
+## Find a customer
+
+If the welcome tour appears, finish or dismiss it first. Click the query bar at the top of the page, paste this query, and press **Enter**.
+
+```text
+customer name = "Harbour Freight"
+```
+
+Open the row with ID **1**. The record shows the customer’s fields and a **Related** list of tables that point to this customer.
+
+## Open an invoice
+
+Select **invoice** under **Related** to see all six invoices. Open **1001** at the bottom of the list. Check that the total is **627.95**. The `customer_id` link takes you back to Harbour Freight.
+
+You can also find the customer’s invoices directly. The dot in `customer_id.name` follows the foreign key to the customer’s name.
+
+```text
+invoice customer_id.name = "Harbour Freight" sort id
+```
+
+## Inspect a line item
+
+From invoice **1001**, follow **invoice_line** to see the two items. The first line contains one `SKU-100` and the second contains two `SKU-300`. Open a line and follow its `sku` link to see the product.
+
+![Invoice 1001 showing the customer link and two invoice lines with clickable product codes](/shots/invoice.webp?v=1)
+
+Use **Back** to retrace your steps. Press `Ctrl+C` in the terminal to stop the server when you’re done.
 
 ## What you can open
 
-| You type | What it opens |
-| --- | --- |
-| `npx tablewalk` | Nothing yet: the page asks for a connection |
-| `npx tablewalk --demo` | A throwaway sample database in your temp directory, opened in a browser |
-| `npx tablewalk ./app.db` | A SQLite file (`.db`, `.sqlite`, `.sqlite3`, or `sqlite:<path>`) |
-| `npx tablewalk ./dump.sql` or `./exports/` | A `.sql` dump, or `.csv` / `.tsv` / `.ndjson` files and folders hydrated into an ephemeral read-only SQLite database with inferred keys and `<stem>_id` foreign keys |
-| `npx tablewalk postgres://user@host:5432/db` | A PostgreSQL database (`postgresql://` works too) |
-| `npx tablewalk mysql://user@host/db` | A MySQL or MariaDB database (`mariadb://` too; lazy-loads `mysql2`) |
-| `npx tablewalk ./analytics.duckdb` or `./events.parquet` | A DuckDB file, Parquet file, or Parquet directory (lazy-loads `@duckdb/node-api`) |
-| `npx tablewalk mssql://user@host/db` or `clickhouse://host:8123/db` | SQL Server (`mssql://` / `sqlserver://`) or ClickHouse (`clickhouse://` / `ch://`, zero extra driver) |
-| `npx tablewalk --db "$DATABASE_URL"` | The same, as a flag; `DATABASE_URL` alone works when no config names connections |
-| `npx tablewalk --config team.json` | Every connection a [config file](/docs/connections/) lists |
+To open your own data, replace `--demo` with a file path or connection URL. Connections start **read-only**. To allow edits, [enable writes for that connection](/docs/writing/).
 
-SQLite (plus `.sql`, CSV/TSV and NDJSON exports), PostgreSQL, ClickHouse, MySQL/MariaDB, DuckDB/Parquet, and SQL Server are all supported.
+| Source | Command |
+| --- | --- |
+| Connection form or demo | `npx tablewalk` |
+| SQLite | `npx tablewalk ./app.db` |
+| SQL dump | `npx tablewalk ./dump.sql` |
+| CSV, TSV or NDJSON file or folder | `npx tablewalk ./exports/` |
+| PostgreSQL | `npx tablewalk postgres://user@host:5432/db` |
+| MySQL or MariaDB | `npx tablewalk mysql://user@host/db` |
+| DuckDB | `npx tablewalk ./analytics.duckdb` |
+| Parquet file or directory | `npx tablewalk ./events.parquet` |
+| SQL Server | `npx tablewalk mssql://user@host/db` |
+| ClickHouse | `npx tablewalk clickhouse://host:8123/db` |
+| [REST API with an OpenAPI 3 spec](/docs/connections/#an-api-instead-of-a-database) | `npx tablewalk --openapi ./spec.json --api-token-env API_TOKEN` |
+| Environment variable | `npx tablewalk --db "$DATABASE_URL"` |
+| [Multiple connections](/docs/connections/) | `npx tablewalk --config team.json` |
+
+SQLite also accepts `.sqlite`, `.sqlite3`, and `sqlite:<path>`. For dumps and text exports, tablewalk builds a temporary read-only SQLite database and infers keys and `<stem>_id` references.
+
+The URL aliases `postgresql://`, `mariadb://`, `sqlserver://`, and `ch://` work too. If no config file names connections, tablewalk reads `DATABASE_URL` automatically.
+
+MySQL and MariaDB need `mysql2`, DuckDB and Parquet need `@duckdb/node-api`, and SQL Server needs `mssql`. [Install the matching driver](/docs/faq/#messages) alongside tablewalk.
 
 Add `--open` to have it open your browser, and `--port <n>` to listen somewhere other than 4111.
 
@@ -34,26 +79,17 @@ Add `--open` to have it open your browser, and `--port <n>` to listen somewhere 
 
 Run `npx tablewalk` alone and the page offers the sample database or a form to connect one. A connection added here is read-only. Only a [config file](/docs/connections/) can make one writable.
 
-![The welcome page: "Follow the data", with buttons to open the sample database or connect one](/shots/connect.webp?v=6)
+![The welcome page: "Follow the data", with buttons to open the sample database or connect one](/shots/connect.webp?v=7)
 
 ## The first page
 
-Once a database is open, the home page reads the schema for you: the tables it centers on, the ones that record events, the longest chain of references, and starter tables to walk from, alongside one-click launchers for **Check shape & perf** and **Join paths**. Under that is an interactive entity diagram of every table and foreign key — hover any table card to illuminate its foreign-key neighborhood. The sidebar filters by **All**, **Tables** or **Views** with approximate row counts, and the query bar at the top takes [a question in one line](/docs/query/).
+On the home page, use the sidebar to filter tables and views. Hover over a table in the diagram to highlight its neighbors. **Join paths** finds a route between two tables, and **Check shape & perf** looks for missing indexes, slow scans, and unusual data.
 
-![The home page of the sample database: what the schema centers on, the sidebar of tables, and the query bar](/shots/home.webp?v=6)
-
-From here:
-
-- Click a table to see its rows, then a row to see [the record and everything related to it](/docs/browsing/).
-- Click **Check shape & perf** or **Join paths** (or press `⌘K`) to inspect missing foreign-key indexes, live scan and index health, data anomalies, and shortest multi-hop joins.
-- Press `⌘K` to jump to any table, page, sibling environment, recent query, or live matching record across tables.
-- Press `?` for the query language, with examples that run against your own tables.
-- Press `⌘⇧↵` (or click **SQL**) to open the syntax-highlighted SQL workbench with schema-aware autocomplete, `.sql` folder workspaces, inline `:param` inputs, `.xlsx` / `.csv` downloads, and execution plans.
-- Choose **Preferences** in the `···` menu for the look: **Signal Teal** (cool slate-white or midnight dark with crisp teal links) by default, with **Folio**, **Porcelain**, **Instrument** (Stone, Graphite, Fog, Slate, Ink), **Braun**, **Broadsheet**, **Obsidian**, **Gallery**, **Lumen**, **Parlor**, **Signal** and more, light or dark.
-- Choose **Take the tour** in the `···` menu for a short walk through the screen.
+![The sample database home page with the table list, schema summary, and query bar](/shots/home.webp?v=7)
 
 ## Next
 
-- [Browsing](/docs/browsing/): tables, records, and walking between them.
-- [Query language](/docs/query/): filters, paths through foreign keys, counts and dates.
-- [MCP](/docs/mcp/): the same database for a coding agent.
+- Press `⌘K` (`Ctrl+K` on Windows or Linux) to search across tables, records, and recent queries. See [keyboard shortcuts](/docs/keyboard/).
+- Press `?` to see [query examples](/docs/query/) for your schema, or open **SQL** for the [SQL workbench](/docs/browsing/#sql-workbench-and-sql-workspaces).
+- Open **Preferences** in the `···` menu to [change the theme and density](/docs/browsing/#looks-and-preferences), or choose **Take the tour** for a guided introduction.
+- [Connect a coding agent](/docs/mcp/) to explore the same database with MCP.

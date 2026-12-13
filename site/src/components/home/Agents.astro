@@ -1,0 +1,58 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import CopyCode from './CopyCode.astro';
+interface Props { description: string }
+---
+
+<section id="agents" class="split" aria-labelledby="agent-heading">
+  <div>
+    <p class="eyebrow">Model Context Protocol</p>
+    <h2 id="agent-heading">See the same rows as your agent.</h2>
+    <p>{Astro.props.description}</p>
+    <p>Start with the read-only <code>explore</code> profile. The Agent console shows each call, how many rows it read, and a link back to the record.</p>
+    <a class="read" href="/docs/mcp/#connecting-an-agent">Connect a coding agent <Icon name="right-arrow" /></a>
+  </div>
+  <div class="console">
+    <div class="console-title"><span>record</span> MCP tool · sample response</div>
+    <div class="example">
+      <h3>What points to Harbour Freight?</h3>
+      <code>customer <span>· id = 1</span></code>
+      <dl>
+        <div><dt>invoice</dt><dd>6 rows</dd></div>
+        <div><dt>work_order</dt><dd>3 rows</dd></div>
+      </dl>
+      <p>Try the same lookup in your terminal</p>
+      <CopyCode text={`npx tablewalk --demo --tools explore --call record --args '{"table":"customer","key":{"id":1}}'`} label="Copy record lookup" />
+    </div>
+  </div>
+</section>
+
+<style>
+  #agents {
+    --sl-color-white: #f4f7ff;
+    --sl-color-gray-2: #c3cfe6;
+    --sl-color-gray-3: #a9badc;
+    --sl-color-gray-5: #384768;
+    --sl-color-text-accent: #b1c9ff;
+    --sl-color-accent: #9dbbff;
+    --tw-surface: #101a32;
+    background: #14244a;
+    box-shadow: 0 0 0 100vmax #14244a;
+    clip-path: inset(0 -100vmax);
+    color: var(--sl-color-white);
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+  }
+  p + p { margin-top: 1rem; }
+  .console { border: 1px solid var(--sl-color-gray-5); background: #1a2c55; border-radius: .875rem; overflow: hidden; }
+  .console-title, .example { padding: 1.5rem 1.75rem; }
+  .console-title { background: #101a32; padding-block: .875rem; color: var(--sl-color-gray-3); font-size: .8rem; display: flex; align-items: center; gap: .75rem; }
+  .console-title span { font: .85rem var(--sl-font-mono); color: #aadbcf; }
+  h3 { font-weight: 550; letter-spacing: -.02em; font-size: 1.15rem; margin-bottom: .5rem; }
+  code, dl { font: .9rem/1.5 var(--sl-font-mono); color: #c4d6ff; }
+  code span, dd { color: #aadbcf; }
+  dl { margin-block: 1rem 1.4rem; }
+  dl div { display: flex; justify-content: space-between; border-top: 1px solid var(--sl-color-gray-5); padding-block: .5rem; }
+  .example p { font-size: .875rem; margin-bottom: .6rem; }
+  @media (max-width: 62rem) { #agents { grid-template-columns: 1fr; } }
+  @media (max-width: 38rem) { .console-title, .example { padding: 1rem; } }
+</style>

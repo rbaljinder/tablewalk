@@ -1,7 +1,3 @@
-/* Starlight owns layout and interaction. tablewalk dresses it in the browser's own look (Signal Teal): cool slate-white
-   light mode, crisp midnight dark mode, and high-contrast teal for links, focus, and primary actions. Unlayered, so
-   these win over Starlight's @layer rules. */
-
 /* Inter's variable Latin subset (SIL Open Font License beside it in public/fonts), and a fallback cut to its
    measure so the swap moves almost nothing. */
 @font-face {
@@ -32,86 +28,89 @@
   line-gap-override: 0%;
 }
 
-/* By night (Starlight's default scheme): Signal Teal's midnight ground and crisp cyan-teal accent. */
+@font-face {
+  font-family: Newsreader;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/newsreader-latin-standard-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Newsreader;
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+  src: url('/fonts/newsreader-latin-standard-italic.woff2') format('woff2');
+}
+
 :root {
+  --display: Newsreader, Georgia, serif;
   --sl-font: Inter, 'Inter Fallback', system-ui, sans-serif;
-  --sl-font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
-
-  --sl-color-white: #f4f6f9;
-  --sl-color-gray-1: #d5dce8;
-  --sl-color-gray-2: #aeb5c4;
-  --sl-color-gray-3: #9098aa;
-  --sl-color-gray-4: #717c94;
-  --sl-color-gray-5: #566075;
-  --sl-color-gray-6: #1c222e;
-  --sl-color-gray-7: #131720;
-  --sl-color-black: #0b0d11;
-
-  --sl-color-accent-low: #0f3540;
-  --sl-color-accent: #4cc6db;
-  --sl-color-accent-high: #79d6e6;
-
+  --sl-font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --sl-color-white: #f3f6fd;
+  --sl-color-gray-1: #dee3f0;
+  --sl-color-gray-2: #c0c8da;
+  --sl-color-gray-3: #a2abc0;
+  --sl-color-gray-4: #8590a9;
+  --sl-color-gray-5: #434d64;
+  --sl-color-gray-6: #232e46;
+  --sl-color-gray-7: #192237;
+  --sl-color-black: #101728;
+  --sl-color-accent-low: #1c305c;
+  --sl-color-accent: #98b4ff;
+  --sl-color-accent-high: #c0d2ff;
+  --sl-color-hairline: #303a53;
+  --tw-surface: #161f33;
+  --tw-code-bg: #141d30;
+  --tw-code-bar: var(--sl-color-gray-6);
   --sl-color-bg-nav: var(--sl-color-black);
   --sl-color-bg-sidebar: var(--sl-color-black);
-  --sl-color-bg-inline-code: var(--sl-color-gray-6);
-  --sl-color-hairline: #262d3c;
-  --sl-color-hairline-light: #343d50;
-  --sl-color-hairline-shade: #07090c;
-
-  --tw-surface: #131720;
-  --tw-line: #262d3c;
-  --tw-ink-strong: #4cc6db;
-  --tw-on-strong: #0b0d11;
-  --tw-shadow: 0 1px 2px rgb(0 0 0 / 0.45), 0 24px 48px -24px rgb(0 0 0 / 0.72);
-  --tw-code-bg: #131720;
-  --tw-code-bar: #1c222e;
-
-  --sl-text-h1: 2rem;
-  --sl-text-h2: 1.5rem;
-  --sl-text-h3: 1.25rem;
-  --sl-text-h4: 1.0625rem;
-  --sl-line-height: 1.7;
-  --sl-line-height-headings: 1.2;
+  --sl-color-bg-inline-code: var(--sl-color-gray-7);
+  --sl-color-hairline-light: var(--sl-color-hairline);
+  --sl-color-hairline-shade: var(--sl-color-hairline);
+  --sl-nav-height: 4.5rem;
+  --sl-line-height: 1.72;
+  --sl-line-height-headings: 1.25;
+  --sl-sidebar-width: 17rem;
   --sl-sidebar-pad-x: 1.25rem;
+  --sl-content-width: 48rem;
+  --sl-text-h2: clamp(1.4rem, 2.1vw, 1.65rem);
+  --sl-text-h3: 1.225rem;
 }
-/* By day: Signal Teal's cool slate-white ground, crisp dark ink, and deep teal actions and links. */
 :root[data-theme='light'] {
-  --sl-color-white: #12151c;
-  --sl-color-gray-1: #232836;
-  --sl-color-gray-2: #3d4454;
-  --sl-color-gray-3: #4c5362;
-  --sl-color-gray-4: #6c7485;
-  --sl-color-gray-5: #8b93a4;
-  --sl-color-gray-6: #eceff3;
-  --sl-color-gray-7: #f6f7f9;
-  --sl-color-black: #ffffff;
-
-  --sl-color-accent-low: #e3f5f8;
-  --sl-color-accent: #0b6f86;
-  --sl-color-accent-high: #074f60;
-
-  --sl-color-bg-nav: var(--sl-color-black);
-  --sl-color-bg-sidebar: var(--sl-color-black);
-  --sl-color-bg-inline-code: var(--sl-color-gray-6);
-  --sl-color-hairline: #dfe3ea;
-  --sl-color-hairline-light: #eceff3;
-  --sl-color-hairline-shade: #cfd5e0;
-
-  --tw-surface: #ffffff;
-  --tw-line: #dfe3ea;
-  --tw-ink-strong: #0b6f86;
-  --tw-on-strong: #ffffff;
-  --tw-shadow: 0 1px 2px rgb(16 20 28 / 0.06), 0 24px 48px -24px rgb(16 20 28 / 0.22);
-  --tw-code-bg: #f6f7f9;
-  --tw-code-bar: #eceff3;
+  --sl-color-white: #121b32;
+  --sl-color-gray-1: #25304a;
+  --sl-color-gray-2: #414c62;
+  --sl-color-gray-3: #5f6b80;
+  --sl-color-gray-4: #7d879b;
+  --sl-color-gray-5: #ccd2de;
+  --sl-color-gray-6: #ebeff7;
+  --sl-color-gray-7: #f5f7fb;
+  --sl-color-black: #fdfdfb;
+  --sl-color-accent-low: #eaf0ff;
+  --sl-color-accent: #254dd2;
+  --sl-color-accent-high: #183aa7;
+  --sl-color-hairline: #dce0e8;
+  --tw-surface: #fff;
+  --tw-code-bg: #f6f8fc;
+  --tw-code-bar: #eff3fa;
 }
-@media (min-width: 50em) {
-  :root {
-    --sl-text-h1: 2.5rem;
-    --sl-text-h2: 1.625rem;
-    --sl-text-h3: 1.3125rem;
-    --sl-text-h4: 1.125rem;
-  }
+
+:root[data-has-hero] {
+  --sl-content-width: 74rem;
+  --sl-content-pad-x: clamp(1.25rem, 5.7vw, 6rem);
+  --sl-nav-pad-x: var(--sl-content-pad-x);
+}
+[data-has-hero] .content-panel { padding-block: 0 2rem; }
+[data-has-hero] .sl-container { margin-inline: auto; }
+[data-has-hero] main footer { display: none; }
+[data-has-sidebar] .content-panel + .content-panel { border-top: 0; padding-top: 0; }
+[data-has-sidebar] .content-panel:first-child { padding-top: 2.5rem; padding-bottom: 1rem; }
+[data-has-sidebar] .sl-markdown-content > p:first-child { font-size: 1.09rem; }
+@media (min-width: 62rem) {
+  [data-has-sidebar] { --sl-content-pad-x: 2.75rem; }
+}
+@media (max-width: 50rem) {
+  :root { --sl-nav-height: 3.875rem; }
 }
 
 body {
@@ -121,10 +120,15 @@ body {
 }
 
 /* ---------- Type ---------- */
-h1#_top { font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; }
-.sl-markdown-content :is(h2, h3, h4, h5) { font-weight: 620; letter-spacing: -0.018em; color: var(--sl-color-white); }
-.sl-markdown-content h2 { margin-top: 2.75rem; }
-.sl-markdown-content :is(h3, h4) { margin-top: 2rem; }
+h1#_top {
+  font: 525 clamp(2.5rem, 4vw, 3.5rem)/1.07 var(--display);
+  letter-spacing: -.04em;
+  margin: 0;
+  text-wrap: balance;
+}
+[data-has-sidebar] .sl-markdown-content :is(h2, h3, h4, h5) { font-weight: 620; letter-spacing: -0.018em; color: var(--sl-color-white); }
+[data-has-sidebar] .sl-markdown-content .level-h2 { padding-top: 1.75rem; margin-top: 2rem; border-top: 1px solid var(--sl-color-hairline); }
+[data-has-sidebar] .sl-markdown-content :is(.level-h3, .level-h4) { margin-top: 2rem; }
 .sl-markdown-content a:not(.sl-link-button):not(:where(.not-content *)) {
   color: var(--sl-color-text-accent);
   text-decoration-thickness: 1px;
@@ -157,11 +161,30 @@ h1#_top { font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; }
   .sl-markdown-content :is(th, td) { padding: 0.5rem 0.6rem; }
 }
 
-/* ---------- The header: page-colored, a hairline under it ---------- */
-.header { border-bottom: 1px solid var(--sl-color-hairline); }
-.site-title { font-weight: 680; letter-spacing: -0.035em; font-size: 1.125rem; color: var(--sl-color-white); gap: 0.5rem; }
-.site-title img { height: 1.1rem; width: auto; }
-site-search button[data-open-modal] { border-radius: 8px; border-color: var(--sl-color-hairline-light); }
+/* Keep Starlight’s search shortcut and native three-way theme picker. */
+.site-title { font-weight: 710; letter-spacing: -.045em; font-size: 1.475rem; color: var(--sl-color-white); gap: .52rem; }
+.site-title img { height: 2rem; width: 2rem; }
+.tw-nav starlight-theme-select label { --sl-label-icon-size: 1.2rem; --sl-inline-padding: .5rem; color: var(--sl-color-white); }
+.tw-nav starlight-theme-select select { width: 2.25rem; padding: 0; height: 2.25rem; opacity: 0; }
+.tw-nav starlight-theme-select .caret { display: none; }
+.tw-nav starlight-theme-select label:focus-within { outline: 2px solid var(--sl-color-accent); }
+.tw-nav starlight-theme-select label:hover { color: var(--sl-color-accent); }
+@media (min-width: 50rem) {
+  site-search button[data-open-modal] {
+    border-radius: .5rem;
+    border-color: var(--sl-color-hairline);
+    color: var(--sl-color-gray-3);
+    background: var(--sl-color-gray-7);
+    width: clamp(13rem, 20vw, 17rem);
+    height: 2.375rem;
+  }
+  site-search button[data-open-modal] > span::after { content: ' docs'; }
+  site-search button > kbd { border: 1px solid var(--sl-color-hairline); background: var(--tw-surface); }
+}
+@media (max-width: 50rem) {
+  .site-title { font-size: 1.225rem; gap: .375rem; }
+  .site-title img { width: 1.625rem; height: 1.625rem; }
+}
 
 /* ---------- The sidebar: small group heads, a soft pill for here ---------- */
 .sidebar-content .top-level > li > details > summary .large {
@@ -179,113 +202,13 @@ site-search button[data-open-modal] { border-radius: 8px; border-color: var(--sl
   text-transform: uppercase;
   color: var(--sl-color-gray-3);
 }
-.sidebar-content a { border-radius: 6px; }
+.sidebar-content a { border-radius: 6px; padding-block: .4rem; }
 .sidebar-content [aria-current='page'],
 .sidebar-content [aria-current='page']:hover,
 .sidebar-content [aria-current='page']:focus {
   color: var(--sl-color-text-accent);
   background-color: var(--sl-color-accent-low);
 }
-
-/* ---------- Buttons: square-ish, printed in ink for the one that matters ---------- */
-.sl-link-button { border-radius: 8px; font-weight: 600; }
-.sl-link-button.primary { background: var(--tw-ink-strong); border-color: var(--tw-ink-strong); color: var(--tw-on-strong); }
-.sl-link-button.primary:hover { color: var(--tw-on-strong); opacity: 0.9; }
-.sl-link-button.secondary { border-color: var(--sl-color-gray-5); color: var(--sl-color-white); background: var(--tw-surface); }
-.sl-link-button.secondary:hover { border-color: var(--sl-color-gray-4); }
-@media (min-width: 50rem) { .sl-link-button { padding: 0.75rem 1.25rem; } }
-
-/* ---------- The home ---------- */
-:root[data-has-hero] { --sl-content-width: 68rem; }
-[data-has-hero] .content-panel { padding-bottom: 4rem; }
-
-.tw-hero { display: grid; gap: 2.25rem; padding-block: 2rem 1rem; }
-.tw-hero-copy { display: grid; justify-items: center; gap: 1rem; text-align: center; }
-.tw-hero h1 {
-  max-width: 22ch;
-  margin: 0;
-  font-size: clamp(1.75rem, 0.8rem + 4vw, 3.25rem);
-  text-wrap: balance;
-  line-height: 1.05;
-  color: var(--sl-color-white);
-}
-.tw-hero-tagline { max-width: 60ch; margin: 0; font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.25rem); line-height: 1.55; color: var(--sl-color-gray-2); }
-/* The whole deployment, as one line to copy. */
-.tw-hero-command {
-  max-width: 100%;
-  margin: 0;
-  padding: 0.6rem 1rem;
-  overflow-x: auto;
-  border: 1px solid var(--tw-line);
-  border-radius: 8px;
-  background: var(--tw-code-bg);
-  font: 500 0.9375rem/1.4 var(--__sl-font-mono);
-  color: var(--sl-color-white);
-  white-space: nowrap;
-}
-.tw-hero-command span { color: var(--sl-color-gray-3); user-select: none; }
-.tw-hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 0.25rem; }
-.tw-hero-version { margin: 0; font-family: var(--__sl-font-mono); font-size: 0.75rem; letter-spacing: 0.04em; color: var(--sl-color-gray-3); }
-.tw-notfound { display: grid; gap: 0.75rem; justify-items: center; padding-block: 4rem; text-align: center; color: var(--sl-color-gray-2); }
-.tw-notfound h1, .tw-notfound p { margin: 0; }
-@media (min-width: 50rem) { .tw-hero { padding-block: 2.75rem 1.5rem; gap: 2.75rem; } }
-
-/* A screen framed as the window it runs in: a hairline, a quiet bar, a long soft shadow. */
-.tw-window {
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--tw-line);
-  border-radius: 12px;
-  background: var(--tw-surface);
-  box-shadow: var(--tw-shadow);
-}
-.tw-window-bar {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 2.25rem;
-  padding-inline: 0.875rem;
-  border-bottom: 1px solid var(--tw-line);
-  background: var(--sl-color-gray-7);
-}
-.tw-window-bar span { width: 10px; height: 10px; border-radius: 50%; background: var(--sl-color-gray-5); }
-.tw-window-bar b {
-  position: absolute;
-  inset-inline: 0;
-  margin: auto;
-  width: max-content;
-  max-width: 60%;
-  overflow: hidden;
-  font: 400 0.75rem/1 var(--__sl-font-mono);
-  color: var(--sl-color-gray-3);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.tw-window img,
-.sl-markdown-content .tw-window img { display: block; width: 100%; max-width: 100%; height: auto; border: 0; border-radius: 0; }
-@media (max-width: 40rem) { .tw-window-bar b { display: none; } }
-
-/* The pillars: short lines, two or four across, no boxes. */
-.tw-pillars { display: grid; gap: 1.25rem 2rem; margin: 2.5rem 0 0 !important; padding: 0; list-style: none; font-size: var(--sl-text-sm); line-height: 1.55; color: var(--sl-color-gray-2); }
-.tw-pillars li { margin: 0; padding: 0; }
-.tw-pillars strong { display: block; margin-bottom: 0.2rem; font-size: var(--sl-text-base); font-weight: 620; letter-spacing: -0.01em; color: var(--sl-color-white); }
-.tw-pillars a { color: var(--sl-color-text-accent); text-decoration: none; white-space: nowrap; }
-.tw-pillars a:hover { text-decoration: underline; }
-.tw-pillars code { font-size: 0.9em; }
-@media (min-width: 40rem) { .tw-pillars { grid-template-columns: 1fr 1fr; } }
-@media (min-width: 64rem) { .tw-pillars { grid-template-columns: 1fr 1fr 1fr 1fr; } }
-
-/* The home's sections: a larger head, room above it. */
-[data-has-hero] .sl-markdown-content h2 {
-  margin-top: 4.5rem;
-  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.125rem);
-  font-weight: 650;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-}
-[data-has-hero] .sl-markdown-content h2 + * { margin-top: 1rem; }
-[data-has-hero] .sl-markdown-content > p { max-width: 68ch; }
 
 /* Screenshots: full column width, a quiet frame. */
 .sl-markdown-content img { max-width: 100%; height: auto; border: 1px solid var(--sl-color-hairline); border-radius: 6px; }
@@ -296,11 +219,6 @@ site-search button[data-open-modal] { border-radius: 8px; border-color: var(--sl
 .tw-look-grid figcaption { margin: 0; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); line-height: 1.45; }
 .tw-look-grid figcaption strong { color: var(--sl-color-white); font-weight: 600; }
 @media (min-width: 44rem) { .tw-look-grid { grid-template-columns: 1fr 1fr; } }
-
-/* Search sits with the GitHub and theme controls at the right. */
-@media (min-width: 50rem) {
-  .header > div:nth-child(2) { justify-content: flex-end; }
-}
 
 /* The lightbox (src/lightbox.ts): each content image is a button that opens it whole. */
 .sl-markdown-content .tw-zoom {

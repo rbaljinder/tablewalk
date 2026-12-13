@@ -1,0 +1,70 @@
+---
+import SiteTitle from '@astrojs/starlight/components/SiteTitle.astro';
+import Search from '@astrojs/starlight/components/Search.astro';
+import SocialIcons from '@astrojs/starlight/components/SocialIcons.astro';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+
+const { id, hasSidebar } = Astro.locals.starlightRoute;
+---
+
+<div class="tw-nav">
+  <SiteTitle />
+  <nav aria-label="Main">
+    <a href="/docs/getting-started/" aria-current={hasSidebar && !['docs/cli', 'docs/mcp'].includes(id) ? 'true' : undefined}>Docs</a>
+    <a href="/#tour">Product tour</a>
+    <a href="/docs/cli/" aria-current={id === 'docs/cli' ? 'page' : undefined}>CLI</a>
+    <a href="/docs/mcp/" aria-current={id === 'docs/mcp' ? 'page' : undefined}>MCP</a>
+    <a href="https://github.com/rbaljinder/tablewalk/blob/main/CHANGELOG.md">
+      Changelog
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+        <path d="M3 13 13 3M4 3h9v9"/>
+      </svg>
+    </a>
+  </nav>
+  <div class="tools print:hidden">
+    <Search />
+    <div class="social"><SocialIcons /></div>
+    <ThemeSelect />
+  </div>
+</div>
+
+<style>
+  .tw-nav, nav, nav a, .tools, .social { display: flex; align-items: center; }
+  .tw-nav {
+    gap: clamp(2rem, 4vw, 4rem);
+    height: 100%;
+    margin: auto;
+  }
+  :global([data-has-hero]) .tw-nav { max-width: var(--sl-content-width); }
+  nav { gap: clamp(1.125rem, 2vw, 2rem); }
+  nav a {
+    font-weight: 530;
+    font-size: 0.925rem;
+    color: var(--sl-color-gray-1);
+    text-decoration: none;
+    gap: 0.325rem;
+  }
+  nav svg { color: var(--sl-color-gray-3); }
+  nav a:hover, nav [aria-current] { color: var(--sl-color-accent); }
+  .tools { margin-inline-start: auto; gap: 1.5rem; }
+  .social { font-size: 1.375rem; }
+  .social :global(a) { color: var(--sl-color-white); }
+  .social :global(a:hover) { color: var(--sl-color-accent); }
+  @media (max-width: 70rem) {
+    nav a[href="/#tour"] { display: none; }
+  }
+  @media (max-width: 62rem) {
+    .tw-nav { gap: 1.5rem; }
+    .tools { gap: 1rem; }
+    nav a:last-child { display: none; }
+  }
+  @media (max-width: 50rem) {
+    nav a:not(:first-child), :global([data-has-sidebar]) nav,
+    :global([data-has-sidebar]) .social { display: none; }
+    .tw-nav { gap: 1rem; }
+    .tools { gap: 0.75rem; }
+  }
+  @media (max-width: 24rem) {
+    .social { display: none; }
+  }
+</style>

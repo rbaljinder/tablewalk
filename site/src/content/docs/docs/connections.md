@@ -3,7 +3,7 @@ title: Connections and config
 description: Name several databases in a tablewalk.json, keep passwords out of it, and control what each connection may show and do.
 ---
 
-A `tablewalk.json` names the databases tablewalk can open, and how far each one may be read or written.
+Use `tablewalk.json` to name databases and set access per connection. This example allows edits on the local app, limits production to schema access, and opens a SQLite cache read-only.
 
 ```json
 {
@@ -17,7 +17,23 @@ A `tablewalk.json` names the databases tablewalk can open, and how far each one 
 
 tablewalk looks for `./tablewalk.json`, then `./.tablewalk.json`, then `$XDG_CONFIG_HOME/tablewalk/connections.json`. `--config <path>` names a file, and `--no-config` ignores them all. A relative path in the file is read from the file's folder.
 
-Connections appear in the picker at the top of the page, and each opens when it is first used, so naming eight databases does not dial eight databases. Connections that share a logical `database` (declared with `"database"` and `"env"`, or inferred from names like `app-local`, `app_staging`, `app (prod)`) form a segmented environment switcher in the top bar that preserves your current table, query or record as you switch tiers, shares browser-saved SQL, filters, recent queries, views and pinned columns across sibling tiers, and unlocks **Compare envs** on records and in the SQL editor, **Environment drift** with directional draft `ALTER TABLE` SQL in **Check the shape**, and **All envs** fan-out in the Agent console. Run `npx tablewalk --check` (or `--check --format json` / `--format md` in CI) to dial every configured connection, verify schema introspection and inspect active guardrails without starting a server. The browser is sent a name, a dialect and a redacted address, never a password.
+## Check your connections
+
+Set `PROD_PASSWORD` in your environment before testing the example. Run the following command to connect to each database, check schema access, and review the active restrictions.
+
+```sh
+npx tablewalk --config ./tablewalk.json --check
+```
+
+For CI, add `--format json` or `--format md`. In normal browsing, tablewalk opens each connection on first use. The connection picker shows the name, dialect, and redacted address.
+
+## Switch environments
+
+Group connections by setting `database` and `env`, or use names like `app-local`, `app_staging`, and `app [prod]`. The environment switcher keeps your current table, query, or record in view. Sibling environments share saved SQL, filters, recent queries, views, and pinned columns in your browser.
+
+- Use **Compare envs** on a record or in the SQL editor to spot differences in rows.
+- Open **Check the shape** and choose **Environment drift** to compare schemas.
+- In the [Agent console](/docs/mcp/#share-a-running-browser-session), **All envs** runs the same read across sibling connections.
 
 ## A connection's fields
 

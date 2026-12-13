@@ -3,31 +3,56 @@ title: MCP for coding agents
 description: tablewalk speaks the Model Context Protocol on stdio, giving a coding agent the schema, the rows and the walk between them, under the same read-only rules as the page.
 ---
 
-`--mcp` gives a coding agent the same database you browse, over the Model Context Protocol on stdio.
+Connect a coding agent to tablewalk through the Model Context Protocol (MCP). The agent can inspect the schema, query records, and return links you can open in the browser. Connections are read-only by default.
+
+## Try a tool in the terminal
+
+Run the `record` tool directly against the demo database. This lets you check the answer before configuring a client.
 
 ```sh
-npx tablewalk ./data/app.db --mcp
+npx tablewalk --demo --tools explore --call record --args '{"table":"customer","key":{"id":1}}'
 ```
+
+Look for **Harbour Freight** in the response. The `pointedAtBy` list shows six invoices and three work orders. The `link` field gives you the same [customer record](/docs/getting-started/#find-a-customer) in a running demo.
 
 ## Connecting an agent
 
-Most clients take a server as a command and its arguments:
+### Start a separate process
+
+For clients that launch servers over standard input and output (stdio), add a command like this to your MCP configuration. Replace the path with the absolute path to your database. The [explore profile](/docs/mcp/#fewer-tools-for-one-job) leaves out write tools.
 
 ```json
 {
   "mcpServers": {
-    "tablewalk": { "command": "npx", "args": ["tablewalk", "--mcp", "--config", "./tablewalk.json"] }
+    "tablewalk": {
+      "command": "npx",
+      "args": ["tablewalk", "--mcp", "--db", "/path/to/app.db", "--tools", "explore"]
+    }
   }
 }
 ```
 
-Or name one database instead of a config file: `"args": ["tablewalk", "--mcp", "--db", "postgres://localhost/app"]`. In Claude Code:
+For multiple connections, replace `"--db", "/path/to/app.db"` with `"--config", "/path/to/tablewalk.json"`. For Claude Code with a local PostgreSQL database, use this command.
 
 ```sh
-claude mcp add tablewalk -- npx tablewalk --mcp --db postgres://localhost/app
+claude mcp add tablewalk -- npx tablewalk --mcp --db postgres://localhost/app --tools explore
 ```
 
-Every answer carries a `link` the person beside the agent can open in the page, and says what it cost in rows and milliseconds. When tablewalk is running locally in the browser, external MCP clients can also connect directly over Streamable HTTP at `http://localhost:4111/mcp` (or bridge stdio via `TABLEWALK_MCP_URL=http://localhost:4111/mcp`) so the browser and the agent share one connection pool, Undo stack and live activity trail — surfacing a live `MCP · N` pill in the top bar as calls arrive. Open **Agent console** from that pill, the `···` menu or `⌘K` (where all tools are searchable and grouped into five workflow sections, with **All envs** fan-out across sibling environments and a **Follow agent** toggle that navigates the browser automatically along incoming MCP `links`), pick **Copy brief for agent** to copy the current view, or run `npx tablewalk --export agent >> CLAUDE.md` to generate a compact operational brief of your connections, guardrails, hub tables, foreign keys and fast CLI lookups.
+### Share a running browser session
+
+Point a Streamable HTTP client at `http://localhost:4111/mcp` to share the browser’s connection pool, Undo stack, and activity history. If your client requires stdio, launch this bridge instead.
+
+```sh
+TABLEWALK_MCP_URL=http://localhost:4111/mcp npx tablewalk --mcp
+```
+
+Open **Agent console** from the **MCP · N** indicator, the `···` menu, or `⌘K`. Search for a tool by name or browse the five workflow sections.
+
+- Turn on **Follow agent** to open the records the agent visits. Results report rows read and elapsed time.
+- Select **All envs** to run supported reads across sibling environments.
+- Use **Copy brief for agent** to share the current view, or run `npx tablewalk ./app.db --export agent` to print a summary of connections, guardrails, and common lookups.
+
+![The Agent console running the record tool on customer 1, with searchable categorized tools, Follow agent toggle, the answer and its cost](/shots/agent.webp?v=6)
 
 ### Vault configs, leases and fast agent lookups
 
@@ -45,11 +70,17 @@ npx tablewalk --config <(vault get db/billing) --call breakdown --args '{"q":"in
 
 Piped JSON configs can include `"secrets"` (or `.env` text under `"dotenv"`), `"credentialCommand"` to mint short-lived tokens on open and after idle eviction, `"environments"` tier defaults (`"local"`, `"staging"`, `"prod"`), `"active": "billing@staging"`, `"only": true` to expose only the selected target, `"lazy": true` (default for piped `--mcp` configs so `initialize` and `tools/list` answer before dialing the database), `"lease": { "idleSeconds": 30, "maxSeconds": 300 }`, `"timeoutMs"`, `"focus"` / `"focusHops"`, `"redact": true` / `"redactColumns"`, `"maxRows"`, and `"blocklist": { "tables": ["audit_*"], "fields": { "*": ["*_token"], "customer": ["tax_id"] } }`.
 
-![The Agent console running the record tool on customer 1, with searchable categorized tools, Follow agent toggle, the answer and its cost](/shots/agent.webp?v=6)
-
 ## The tools
 
-Twenty-eight tools: twenty-two read-only, and six writes that are listed only when a connection is `"writable": true`. Every tool also takes `connection` (an id, `"db@env"` such as `"billing@staging"`, or `"@staging"` relative to the active database) and optional `env` (`"local"`, `"staging"`, `"prod"`) when multiple environments are configured, and single-connection read-only tools accept `envs: "all"` or `envs: ["local", "staging"]` to fan out in parallel across sibling environments while honoring each tier's guardrails. Connections can declare `"database"` and `"env"` in `tablewalk.json` or rely on naming conventions (`billing-local`, `billing_staging`, `billing [prod]`); when a `prod` environment is active, write tools refuse implicit calls unless `connection` or `env: "prod"` is passed explicitly.
+Twenty-eight tools: twenty-two read-only, and six writes. Write tools appear only when a connection has `"writable": true`. A [tool profile](/docs/mcp/#fewer-tools-for-one-job) can further limit the list.
+
+| Target | Argument |
+| --- | --- |
+| One connection | `connection` accepts an ID, `"billing@staging"`, or `"@staging"` relative to the active database. |
+| One environment | Use `env` with `"local"`, `"staging"`, or `"prod"`. |
+| Multiple environments | For single-connection reads, use `envs: "all"` or `envs: ["local", "staging"]`. Each tier keeps its own access rules. |
+
+Set `database` and `env` in [tablewalk.json](/docs/connections/) or name connections like `billing-local`, `billing_staging`, and `billing [prod]`. When production is active, write tools require an explicit `connection` or `env: "prod"`.
 
 ### Reading
 

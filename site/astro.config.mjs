@@ -21,7 +21,7 @@ export default defineConfig({
       plugins: [starlightLinksValidator({ errorOnRelativeLinks: false })],
       title: 'tablewalk',
       description:
-        'A read-only-by-default database browser for SQLite and PostgreSQL: follow foreign keys both ways, ask in one line, and give a coding agent the same view over MCP.',
+        'Browse SQLite, PostgreSQL, MySQL and MariaDB, DuckDB, SQL Server, and ClickHouse locally. Follow foreign keys, query files and REST APIs, or connect agents with MCP.',
       favicon: '/assets/favicon.svg',
       logo: { light: './src/assets/mark-light.svg', dark: './src/assets/mark-dark.svg' },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/rbaljinder/tablewalk' }],
@@ -49,45 +49,46 @@ export default defineConfig({
           },
         },
       },
+      editLink: { baseUrl: 'https://github.com/rbaljinder/tablewalk/edit/main/site/' },
       components: {
+        Header: './src/components/Header.astro',
         Hero: './src/components/Hero.astro',
         MarkdownContent: './src/components/MarkdownContent.astro',
       },
       head: [
         { tag: 'link', attrs: { rel: 'preload', href: '/fonts/inter-latin.woff2', as: 'font', type: 'font/woff2', crossorigin: '' } },
-        { tag: 'meta', attrs: { property: 'og:image', content: 'https://tablewalk.dev/shots/record.webp' } },
+        { tag: 'meta', attrs: { property: 'og:image', content: 'https://tablewalk.dev/shots/record.webp?v=7' } },
       ],
-      /* In the order a reader takes it: start, browse, ask, keep, edit, connect, hand it to an agent, then look
-         something up. Each page is in exactly one place. */
       sidebar: [
         {
-          label: 'Start',
+          label: 'Set up',
           items: [
-            { label: 'Home', slug: 'index' },
             { label: 'Getting started', slug: 'docs/getting-started' },
+            { label: 'Connections and config', slug: 'docs/connections' },
             { label: 'Desktop app', slug: 'docs/desktop' },
           ],
         },
         {
-          label: 'Use it',
+          label: 'Explore your data',
           items: [
-            { label: 'Browsing', slug: 'docs/browsing' },
+            { label: 'Browsing records', slug: 'docs/browsing' },
             { label: 'Query language', slug: 'docs/query' },
             { label: 'Pages, layouts and views', slug: 'docs/pages' },
-            { label: 'Writing', slug: 'docs/writing' },
-            { label: 'Connections and config', slug: 'docs/connections' },
+            { label: 'Editing data', slug: 'docs/writing' },
           ],
         },
         {
-          label: 'Agents',
-          items: [{ label: 'MCP for coding agents', slug: 'docs/mcp' }],
+          label: 'Tools and deployment',
+          items: [
+            { label: 'Command line', slug: 'docs/cli' },
+            { label: 'MCP for coding agents', slug: 'docs/mcp' },
+            { label: 'Deploying', slug: 'docs/deploying' },
+          ],
         },
         {
           label: 'Reference',
           items: [
-            { label: 'Keyboard', slug: 'docs/keyboard' },
-            { label: 'Command line', slug: 'docs/cli' },
-            { label: 'Deploying', slug: 'docs/deploying' },
+            { label: 'Keyboard shortcuts', slug: 'docs/keyboard' },
             { label: 'FAQ and troubleshooting', slug: 'docs/faq' },
             { label: 'Changelog', link: 'https://github.com/rbaljinder/tablewalk/blob/main/CHANGELOG.md' },
           ],

@@ -1,5 +1,5 @@
 ---
-title: Writing
+title: Editing data
 description: tablewalk reads by default. Editing is opt-in per connection, enforced by the server, and every change is reviewed before it is applied.
 ---
 

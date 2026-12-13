@@ -1,0 +1,48 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+
+const groups = [
+  {
+    heading: 'Set up',
+    pages: [['getting-started', 'Getting started'], ['connections', 'Connections and config'], ['desktop', 'Desktop app'], ['deploying', 'Deploying']],
+  },
+  {
+    heading: 'Explore your data',
+    pages: [['browsing', 'Browsing records'], ['query', 'Query language'], ['pages', 'Pages, layouts and views'], ['writing', 'Editing data']],
+  },
+  {
+    heading: 'Reference',
+    pages: [['cli', 'Command line'], ['mcp', 'MCP for coding agents'], ['keyboard', 'Keyboard shortcuts'], ['faq', 'FAQ and troubleshooting']],
+  },
+];
+---
+
+<section class="directory" aria-labelledby="explore-the-docs">
+  <h2 id="explore-the-docs">Explore the docs</h2>
+  <div class="guides">
+    {groups.map(({ heading, pages }) => (
+      <div>
+        <h3>{heading}</h3>
+        {pages.map(([slug, title]) => (
+          <a href={`/docs/${slug}/`}>{title} <Icon name="right-arrow" /></a>
+        ))}
+      </div>
+    ))}
+  </div>
+</section>
+<div class="bottom">
+  <span>tablewalk · <a href="https://github.com/rbaljinder/tablewalk/blob/main/LICENSE">MIT license</a></span>
+  <a href="https://github.com/rbaljinder/tablewalk/issues">Report an issue</a>
+  <a href="#_top">Back to top ↑</a>
+</div>
+
+<style>
+  .guides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem 3rem; }
+  a { text-decoration: none; color: inherit; }
+  h3 { font-size: 1.1rem; color: var(--sl-color-white); letter-spacing: -.02em; font-weight: 630; margin-bottom: .625rem; }
+  .guides a { display: flex; justify-content: space-between; align-items: center; padding-block: .8rem; border-bottom: 1px solid var(--sl-color-hairline); font-size: .95rem; }
+  a:hover { color: var(--sl-color-text-accent); }
+  .bottom { display: flex; color: var(--sl-color-gray-3); font-size: .85rem; flex-wrap: wrap; gap: 1.25rem; }
+  .bottom span { margin-inline-end: auto; }
+  @media (max-width: 49rem) { .guides { grid-template-columns: 1fr; } }
+</style>

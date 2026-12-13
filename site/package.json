@@ -6,12 +6,16 @@
   "scripts": {
     "build": "astro build",
     "dev": "astro dev --host 127.0.0.1 --port 4716",
-    "preview": "astro preview --host 127.0.0.1 --port 4716"
+    "preview": "astro preview --host 127.0.0.1 --port 4716",
+    "postbuild": "node --test check-demo.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "0.42.0",
+    "@mistriwork/engine": "1.14.0",
+    "@types/sql.js": "1.16.1",
     "astro": "^7.4.14",
     "sharp": "0.35.5",
+    "sql.js": "1.17.0",
     "starlight-links-validator": "^0.26.0"
   }
 }

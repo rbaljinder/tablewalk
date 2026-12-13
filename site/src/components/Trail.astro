@@ -1,0 +1,78 @@
+---
+import alpine from '../assets/alpine.webp';
+
+const stops = [
+  { x: 116, y: 341, name: 'customer', target: 'find-a-customer', action: 'Find a customer' },
+  { x: 365, y: 266, name: 'invoice', target: 'open-an-invoice', action: 'Open an invoice' },
+  { x: 389, y: 33, name: 'invoice_line', target: 'inspect-a-line-item', action: 'Inspect a line item' },
+];
+---
+
+<nav aria-label="Follow the demo records" class="trail">
+  <img src={alpine.src} width={alpine.width} height={alpine.height} alt="" fetchpriority="high" />
+  <svg class="route" viewBox="0 0 600 400" fill="none" aria-hidden="true">
+    <path id="route" d="M116 341C159 300 264 330 254 299S344 302 365 266C389 222 260 254 273 207S402 186 362 131Q327 97 389 33" />
+    <use href="#route" stroke="white" stroke-width="5" opacity=".92" />
+    <use href="#route" stroke="#ec5825" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round" />
+  </svg>
+  {stops.map(({ x, y, name, target, action }) => (
+    <a href={`/docs/getting-started/#${target}`} title={action} style={`left:${x / 6}%;top:${y / 4}%`}>
+      <span>
+        <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" fill="none" aria-hidden="true">
+          <rect x="1.5" y="2" width="13" height="12" rx="1.5"/>
+          <path d="M2 6h12M2 10h12M6 6v8" />
+        </svg>
+        {name}<span class="sr-only"> — {action}</span>
+      </span>
+    </a>
+  ))}
+</nav>
+
+<style>
+  .trail {
+    position: relative;
+    container-type: inline-size;
+    background: var(--sl-color-black);
+    aspect-ratio: 3/2;
+  }
+  img, .route { position: absolute; inset: 0; width: 100%; height: 100%; }
+  img { mix-blend-mode: multiply; }
+  :global([data-theme='dark']) img { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
+  a {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    color: #182241;
+    font: 550 clamp(.68rem, 2.35cqw, .925rem)/1.25 var(--sl-font-mono);
+  }
+  a::before {
+    content: '';
+    background: #f15a22;
+    width: 2.3cqw;
+    height: 2.3cqw;
+    border: .5cqw solid white;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1.5px #df4814;
+  }
+  a > span {
+    display: flex;
+    gap: .5em;
+    align-items: center;
+    position: absolute;
+    left: calc(50% + 2.5cqw);
+    background: #fff;
+    border-radius: .42em;
+    padding: .46em .7em;
+    border: 1px solid #a4b2d9;
+    box-shadow: 0 2px 5px #112e7130;
+  }
+  a:first-of-type > span { left: auto; bottom: calc(50% + 2.8cqw); }
+  @media (max-width: 26rem) {
+    a:last-of-type > span { left: auto; right: calc(50% + 2.5cqw); }
+  }
+  a svg { color: #254cca; width: 1.1em; height: 1.1em; }
+  a:hover > span, a:focus-visible > span { color: #2045c1; border-color: currentColor; box-shadow: 0 3px 8px #14379440; }
+</style>
