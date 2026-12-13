@@ -23,6 +23,7 @@ export const say = defineMessages({
   results: '{name} · Browse results',
   search: 'Find a view or page',
   close: 'Close',
-  noMatch: 'No matching views or pages.',
+  noViews: 'No matching views.',
+  noPages: 'No matching pages.',
   rowHint: 'Open the record or follow a relationship. Back returns to the view.',
 });

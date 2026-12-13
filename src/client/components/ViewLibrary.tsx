@@ -133,7 +133,7 @@ function Library({ connection, schema, onDone }: Props) {
           <h3>
             {say('views')} · {views.length}
           </h3>
-          {!views.length && !loading && <p>{filter ? say('noMatch') : say('empty')}</p>}
+          {!views.length && !loading && <p>{filter ? say('noViews') : say('empty')}</p>}
           {views.map((view) => (
             <button
               key={view.id}
@@ -157,7 +157,7 @@ function Library({ connection, schema, onDone }: Props) {
           <h3>
             {say('pages')} · {filtered.length}
           </h3>
-          {!filtered.length && !loading && <p>{filter ? say('noMatch') : say('emptyPages')}</p>}
+          {!filtered.length && !loading && <p>{filter ? say('noPages') : say('emptyPages')}</p>}
           {filtered.map((page) => (
             <button className="ghost tw-place" key={page.id} onClick={() => open(page.id, page.base)}>
               <strong>{page.name}</strong>

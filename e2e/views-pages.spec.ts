@@ -113,6 +113,11 @@ test('two browsers editing a page can keep both versions', async ({ page, browse
     await expect(other.locator('.page-body')).toContainText('Other edit');
     await page.reload();
     await expect(page.locator('.page-body')).toContainText('Original edit');
+    await page.getByRole('button', { name: 'Views and pages' }).click();
+    const library = page.getByRole('dialog', { name: 'Views and pages' });
+    await library.getByRole('searchbox').fill('Concurrent edits');
+    await expect(library.getByText('No matching views.')).toBeVisible();
+    await expect(library.getByRole('button', { name: /Concurrent edits/ })).toHaveCount(2);
   } finally {
     await other.close();
   }
