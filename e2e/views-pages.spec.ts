@@ -126,3 +126,12 @@ test('a missing personal bookmark explains the scope and offers the library', as
   await composer.getByRole('button', { name: 'Views and pages' }).click();
   await expect(page.getByRole('button', { name: 'Compose view' })).toBeVisible();
 });
+
+test('the full library name opens it from the command palette', async ({ page }) => {
+  await open(page, DEMO, 'invoice');
+  await expect(page.getByRole('button', { name: 'Views and pages', exact: true })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('combobox', { name: 'Search' }).fill('Views and pages');
+  await page.getByRole('option').filter({ hasText: 'Views and pages' }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Views and pages' })).toBeVisible();
+});

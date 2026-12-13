@@ -455,7 +455,15 @@ export function initWorkbenchEnhancements({ namedBookmark, openShapeCheck, openA
   addPaletteSource('places', () =>
     shell().inApp() || !state.activeConnection
       ? []
-      : [{ kind: 'page', label: say('openLibrary'), detail: say('libraryHint'), search: say('libraryHint'), run: library }],
+      : [
+          {
+            kind: 'page',
+            label: say('openLibrary'),
+            detail: say('libraryHint'),
+            search: `${say('openLibrary')} ${say('libraryHint')}`,
+            run: library,
+          },
+        ],
   );
 
   /* Live cross-table record search in Workbench Cmd+K via MCP `find` (Mistri 1.14 registerPaletteRecordSearch). */
