@@ -7,7 +7,7 @@ import { currentEntry, go, state, tableView, toast } from '@mistriwork/kit/clien
 import { confirmFor, promptFor } from '@mistriwork/kit/client/prompt.js';
 import { sessionIdentity, subscribeSessionIdentity } from '@mistriwork/kit/client/sessionIdentity.js';
 import { textToView } from '@mistriwork/engine/shared/viewtext.js';
-import { personalViews, storeView } from './viewLibrary.js';
+import { personalViews, storeView, VIEW_STORE, type PersonalView } from './viewLibrary.js';
 import { say } from './copy/workbench/composerTools.js';
 import { browseResults, openLibrary } from './components/ViewLibrary.js';
 
@@ -15,13 +15,15 @@ const pause = (delay: number) => new Promise((resolve) => setTimeout(resolve, de
 // Only the last result walk needs a return point. Keep unsaved edits in
 // memory, scoped to the exact composer URL and session. Do not put new
 // filter values into named bookmarks or into permanent browser storage.
-let returning: { url: string; connection: string; text: string; name: string; scroll: number[] } | undefined;
+let returning:
+  | { url: string; connection: string; text: string; name: string; original?: PersonalView; scroll: { top: number; left: number }[] }
+  | undefined;
 subscribeSessionIdentity(() => {
   returning = undefined;
 });
 const panes = (root: HTMLElement) =>
   Array.from(
-    root.querySelectorAll<HTMLElement>('.composer-body,.composer-side,.composer-main,.composer-preview,.composer-preview .grid-wrap'),
+    root.querySelectorAll<HTMLElement>('.composer-body,.composer-side,.composer-main,.composer-preview,.composer-preview .table-wrap'),
   );
 function edit(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
   const prototype = field instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
@@ -71,6 +73,11 @@ export function attachComposer(root: HTMLElement, initialBookmark = false) {
   };
   const resume = returning?.connection === connection && returning.url === location.href ? returning : undefined;
   returning = undefined;
+  // Check a save against the definition loaded by this editor. Reading the
+  // baseline at Save time would silently accept edits from a different tab.
+  let loadedId = activeId();
+  const readOriginal = (id: string) => (id ? personalViews(connection).views.find((v) => v.id === id) : undefined);
+  let original = resume?.original ?? readOriginal(loadedId);
   let restoring = Boolean(resume);
   async function restore() {
     if (!resume || !live() || !restoring || revision) return;
@@ -90,7 +97,8 @@ export function attachComposer(root: HTMLElement, initialBookmark = false) {
     if (!wasOpen) toggle!.click();
     requestAnimationFrame(() =>
       panes(root).forEach((el, i) => {
-        el.scrollTop = resume.scroll[i] ?? 0;
+        const position = resume.scroll[i];
+        if (position) el.scrollTo(position);
       }),
     );
   }
@@ -103,8 +111,11 @@ export function attachComposer(root: HTMLElement, initialBookmark = false) {
     if (selected) initialBookmark = false;
     const missing = Boolean((id || initialBookmark) && root.querySelector('.composer-preview .result-head') && !selected);
     if (!missing && restoring && root.querySelector('.composer-preview table')) void restore();
-    const personal = id && personalViews(connection).views.some((v) => v.id === id);
-    const label = missing ? say('missing') : !id ? say('unsaved') : personal ? say('localOnly') : say('fromConfig');
+    if (id !== loadedId) {
+      loadedId = id;
+      original = readOriginal(id);
+    }
+    const label = missing ? say('missing') : !id ? say('unsaved') : original ? say('localOnly') : say('fromConfig');
     if (scope.textContent !== label) scope.textContent = label;
     root.classList.toggle('tw-view-missing', missing);
     browse.disabled = share.disabled = missing || busy;
@@ -169,7 +180,14 @@ export function attachComposer(root: HTMLElement, initialBookmark = false) {
       const { view, text } = await definition();
       const name = input!.value.trim() || view.base;
       if (action === 'browse') {
-        const resume = { url: location.href, connection, text, name: input!.value, scroll: panes(root).map((el) => el.scrollTop) };
+        const resume = {
+          url: location.href,
+          connection,
+          text,
+          name: input!.value,
+          original,
+          scroll: panes(root).map(({ scrollTop: top, scrollLeft: left }) => ({ top, left })),
+        };
         await browseResults({ ...view, name }, () => {
           if (live()) returning = resume;
         });
@@ -192,7 +210,7 @@ export function attachComposer(root: HTMLElement, initialBookmark = false) {
         return;
       }
       const list = personalViews(connection).views;
-      const existing = list.find((v) => v.id === activeId());
+      const existing = original;
       const update = action === 'save' && existing;
       const requested = update
         ? name
@@ -216,8 +234,14 @@ export function attachComposer(root: HTMLElement, initialBookmark = false) {
       const prior = update || clash;
       const id = prior?.id ?? 'v' + (crypto.randomUUID?.() ?? Date.now());
       const next = { ...view, id, name: requested, query: root.querySelector<HTMLInputElement>('.composer-query')?.value };
-      const status = storeView(connection, next, prior);
+      // Serialize cooperating tabs where Web Locks are available. Recheck
+      // the stored value inside the lock, after any replacement prompt.
+      const write = () => (live() ? storeView(connection, next, prior) : 'changed');
+      const status = navigator.locks ? await navigator.locks.request(VIEW_STORE, write) : write();
+      if (!live()) return;
       if (status !== 'saved') throw new Error(status === 'failed' ? say('failure') : say('changed'));
+      loadedId = id;
+      original = next;
       toast(say('saved', { name: requested }), 'ok');
       go(tableView(view.base, view.base, 'view:' + id), 'replace');
     } catch (err) {

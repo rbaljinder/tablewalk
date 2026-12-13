@@ -30,6 +30,8 @@ Browsing runs the view with the keys needed for navigation. A customer name can 
 
 **Save** keeps a personal view in this browser. **Save as…** creates a copy. Replacing an existing name asks first and keeps the bookmark and pin. A view from a configuration file stays in that file when you save a personal copy.
 
+If another tab has saved a newer version, Tablewalk keeps your edits open. Use **Save as…** with a different name to keep both versions, or reload to see the saved version.
+
 For teammates, choose **Copy definition**, review the filter values, and merge the entry into the `views` array in [tablewalk.json](/docs/connections/). A personal bookmark needs the original browser’s saved view. An unsaved view URL can contain query text, so check it before sharing.
 
 A view in a config file is one line of the query language:

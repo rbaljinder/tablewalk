@@ -3,7 +3,7 @@
 ## 1.3.0
 
 - **Views and pages** brings personal views, configured views and saved pages together in the Workbench. Browse a view’s records and open related pages using declared keys.
-- **View composer** keeps bookmarks stable when you replace a personal view, clarifies where work is saved and fits narrow screens.
+- **View composer** keeps bookmarks stable when you replace a personal view, warns when another tab has saved newer edits, and fits narrow screens.
 - **Page builder** adds filtered lists, matching counts and sums, number formatting, breakdowns and timelines. Review concurrent edits and keep your draft as a separate page.
 - Existing configurations and saved definitions remain usable. No database migration is required.
 
