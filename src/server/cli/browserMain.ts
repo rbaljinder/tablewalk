@@ -489,13 +489,23 @@ export const main: Main = async () => {
     process.exit(1);
   }
   let importedLabel: string | undefined;
+  const isStaticDir = async (target: string): Promise<boolean> => {
+    const fs = await import('node:fs');
+    if (!fs.statSync(target, { throwIfNoEntry: false })?.isDirectory()) return false;
+    try {
+      return !fs.readdirSync(target).some((name) => /\.(?:parquet|pq)$/i.test(name));
+    } catch {
+      return false;
+    }
+  };
   if (
     opts.target &&
     !opts.demo &&
-    !/^(?:postgres(?:ql)?:|mysql:|mariadb:|sqlite:|file:|https?:)/i.test(opts.target) &&
-    !/\.(?:db|sqlite|sqlite3)$/i.test(opts.target) &&
-    (/\.(?:sql|csv|tsv|ndjson|jsonl)$/i.test(opts.target) ||
-      Boolean((await import('node:fs')).statSync(opts.target, { throwIfNoEntry: false })?.isDirectory()))
+    !/^(?:postgres(?:ql)?:|mysql:|mariadb:|mssql:|sqlserver:|clickhouse(?:\+https?)?:|ch(?:\+https?)?:|duckdb:|sqlite:|file:|https?:)/i.test(
+      opts.target,
+    ) &&
+    !/\.(?:db|sqlite|sqlite3|duckdb|ddb|parquet|pq)$/i.test(opts.target) &&
+    (/\.(?:sql|csv|tsv|ndjson|jsonl)$/i.test(opts.target) || (await isStaticDir(opts.target)))
   ) {
     try {
       const { hydrateEphemeralSqlite } = await import('./ephemeralImport.js');

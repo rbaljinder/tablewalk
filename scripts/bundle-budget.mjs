@@ -61,8 +61,11 @@ export const BUDGET = {
 
 /* The chrome's words in a language besides English (src/client/copy/<lang>.ts), one chunk each, which only a reader of
    that language fetches. English stays in the entry, so these are no surface's first paint; each is held on its own, so a
-   language cannot grow into a second catalog unnoticed. */
-export const LOCALE_BUDGET = { raw: 4_000, br: 1_600 };
+   language cannot grow into a second catalog unnoticed.
+   Raised for 1.2.0 on kit 1.14.0 (raw 4_000 to 9_000, br 1_600 to 3_000): Mistri 1.8–1.14 added localized strings for
+   Excel exports, Cmd+K record search, 3-way conflict merge, presence, and Settings/UI surfaces (measuring 6.6–7.9 KB raw
+   and 2.2–2.4 KB brotli per non-English locale). */
+export const LOCALE_BUDGET = { raw: 9_000, br: 3_000 };
 
 /** Each language's words chunk, raw and in brotli. */
 export function localeSizes(client = CLIENT) {

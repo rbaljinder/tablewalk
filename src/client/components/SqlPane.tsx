@@ -1626,6 +1626,31 @@ function RowsResult({ data, onClose }: { data: SqlResult; onClose: () => void })
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const downloadXlsx = async () => {
+    try {
+      const res = (await api('/api/sql/xlsx', {
+        columns: data.columns,
+        rows: data.rows,
+        sheetName: target?.name ?? 'sql-result',
+      })) as { base64?: string; mime?: string; filename?: string };
+      if (!res?.base64) throw new Error(say('downloadXlsxFailed'));
+      const raw = atob(res.base64);
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      const blob = new Blob([bytes], {
+        type: res.mime ?? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = res.filename ?? `${target?.name ?? 'sql-result'}.xlsx`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast(say('downloadXlsxFailed'), 'error');
+    }
+  };
+
   return (
     <>
       <div className="sql-stats">
@@ -1658,6 +1683,9 @@ function RowsResult({ data, onClose }: { data: SqlResult; onClose: () => void })
             </button>
             <button type="button" className="sql-tool-btn" onClick={downloadCsv}>
               {say('downloadCsv')}
+            </button>
+            <button type="button" className="sql-tool-btn" onClick={() => void downloadXlsx()}>
+              {say('downloadXlsx')}
             </button>
           </span>
         ) : null}

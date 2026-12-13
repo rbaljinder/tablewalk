@@ -20,10 +20,13 @@ It needs Node.js 24.22.1 or newer, and there is no build step. The server prints
 | `npx tablewalk ./app.db` | A SQLite file (`.db`, `.sqlite`, `.sqlite3`, or `sqlite:<path>`) |
 | `npx tablewalk ./dump.sql` or `./exports/` | A `.sql` dump, or `.csv` / `.tsv` / `.ndjson` files and folders hydrated into an ephemeral read-only SQLite database with inferred keys and `<stem>_id` foreign keys |
 | `npx tablewalk postgres://user@host:5432/db` | A PostgreSQL database (`postgresql://` works too) |
+| `npx tablewalk mysql://user@host/db` | A MySQL or MariaDB database (`mariadb://` too; lazy-loads `mysql2`) |
+| `npx tablewalk ./analytics.duckdb` or `./events.parquet` | A DuckDB file, Parquet file, or Parquet directory (lazy-loads `@duckdb/node-api`) |
+| `npx tablewalk mssql://user@host/db` or `clickhouse://host:8123/db` | SQL Server (`mssql://` / `sqlserver://`) or ClickHouse (`clickhouse://` / `ch://`, zero extra driver) |
 | `npx tablewalk --db "$DATABASE_URL"` | The same, as a flag; `DATABASE_URL` alone works when no config names connections |
 | `npx tablewalk --config team.json` | Every connection a [config file](/docs/connections/) lists |
 
-SQLite (plus `.sql`, CSV/TSV and NDJSON exports) and PostgreSQL are the databases tablewalk reads. MySQL and MariaDB are refused with a message that says so.
+SQLite (plus `.sql`, CSV/TSV and NDJSON exports), PostgreSQL, ClickHouse, MySQL/MariaDB, DuckDB/Parquet, and SQL Server are all supported.
 
 Add `--open` to have it open your browser, and `--port <n>` to listen somewhere other than 4111.
 
@@ -43,10 +46,10 @@ From here:
 
 - Click a table to see its rows, then a row to see [the record and everything related to it](/docs/browsing/).
 - Click **Check shape & perf** or **Join paths** (or press `⌘K`) to inspect missing foreign-key indexes, live scan and index health, data anomalies, and shortest multi-hop joins.
-- Press `⌘K` to jump to any table, page, sibling environment or recent query.
+- Press `⌘K` to jump to any table, page, sibling environment, recent query, or live matching record across tables.
 - Press `?` for the query language, with examples that run against your own tables.
-- Press `⌘⇧↵` (or click **SQL**) to open the syntax-highlighted SQL workbench with schema-aware autocomplete, `.sql` folder workspaces, inline `:param` inputs, and execution plans.
-- Choose **Preferences** in the `···` menu for the look: **Signal Teal** (cool slate-white or midnight dark with crisp teal links) by default, with **Folio**, **Instrument** (Stone, Graphite, Fog, Slate, Ink), **Braun**, **Broadsheet**, **Obsidian**, **Gallery**, **Lumen**, **Parlor**, **Signal** and more, light or dark.
+- Press `⌘⇧↵` (or click **SQL**) to open the syntax-highlighted SQL workbench with schema-aware autocomplete, `.sql` folder workspaces, inline `:param` inputs, `.xlsx` / `.csv` downloads, and execution plans.
+- Choose **Preferences** in the `···` menu for the look: **Signal Teal** (cool slate-white or midnight dark with crisp teal links) by default, with **Folio**, **Porcelain**, **Instrument** (Stone, Graphite, Fog, Slate, Ink), **Braun**, **Broadsheet**, **Obsidian**, **Gallery**, **Lumen**, **Parlor**, **Signal** and more, light or dark.
 - Choose **Take the tour** in the `···` menu for a short walk through the screen.
 
 ## Next

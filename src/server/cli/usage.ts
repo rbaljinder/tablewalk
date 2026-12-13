@@ -11,7 +11,7 @@ export const USAGE = `
 tablewalk — browse a relational database as a graph you walk.
 
   tablewalk                       start with nothing; the page asks for a connection
-  tablewalk <sqlite-file>
+  tablewalk <sqlite-file>         or .duckdb, .parquet, .sql dump, or .csv/.ndjson folder
   tablewalk postgres://user:pass@host/db
   tablewalk --db postgres://… --schema public --port 4111
   tablewalk --demo                a throwaway sample database, opened
@@ -32,8 +32,9 @@ way, a SQLite url among them; a value from the environment
 ("\${DATABASE_URL}") is read as given, from the current directory.
 
 Options:
-  -d, --db <target>   SQLite file path, or a postgres:// URL (or set DATABASE_URL,
-                      used when no config names connections)
+  -d, --db <target>   Database file (.db, .sqlite, .duckdb, .parquet) or URL
+                      (postgres://, mysql://, mariadb://, mssql://, clickhouse://),
+                      or set DATABASE_URL when no config names connections
   -p, --port <n>      Port to listen on (default 4111)
       --host <addr>   Interface to bind (default 127.0.0.1, loopback only)
       --allowed-host <name>
@@ -174,7 +175,7 @@ Options:
                       With --sql-file or --call: bind a named :param or
                       {{param}} placeholder; repeatable.
       --out <path>    With --sql-file, --query or --call export: write exported
-                      data directly to this file (.csv, .ndjson, .json, or .gz).
+                      data directly to this file (.csv, .xlsx, .ndjson, .json, or .gz).
       --batch [path|-]
                       Run newline-delimited queries, breakdowns or JSON
                       {"tool","args"} calls over one session, print NDJSON,
@@ -341,7 +342,7 @@ tablewalk — browse a relational database as a graph you walk.
   tablewalk journal [<db>]        keep a writable connection's Undo across restarts
 
 Common options:
-  -d, --db <target>   SQLite file path or postgres:// URL (or set DATABASE_URL)
+  -d, --db <target>   Database file (.db, .duckdb, .parquet) or URL (postgres://, mysql://, …)
   -p, --port <n>      Port to listen on (default 4111)
       --host <addr>   Interface to bind (default 127.0.0.1, loopback only)
       --config <path> Read connections from this file

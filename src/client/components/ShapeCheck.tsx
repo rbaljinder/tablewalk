@@ -227,13 +227,10 @@ function PoolHealthPanel({ roles }: { roles: PoolRoleItem[] }) {
         {roles.map((r) => {
           const roleLabel = r.replica !== undefined ? `${r.role}#${r.replica}` : r.role;
           const cap = Math.max(1, r.size);
-          const scale = valueScale({ min: 0, max: cap }, { intervals: 2 });
           const meterW = 240;
-          const zeroAt = scale.share(0) * meterW;
-          const valueAt = scale.share(Math.min(cap, Math.max(0, r.inUse))) * meterW;
-          const span = r.inUse > 0 ? barSpan(valueAt, zeroAt, 3) : { start: 0, length: 0 };
-          const tone: 'high' | 'medium' | 'low' =
-            r.saturated || r.timedOut > 0 ? 'high' : r.waiting > 0 || r.inUse / cap >= 0.8 ? 'medium' : 'low';
+          const share = Math.min(1, Math.max(0, r.inUse / cap));
+          const span = r.inUse > 0 ? barSpan(share * meterW, 0, 3) : { start: 0, length: 0 };
+          const tone: 'high' | 'medium' | 'low' = r.saturated || r.timedOut > 0 ? 'high' : r.waiting > 0 || share >= 0.8 ? 'medium' : 'low';
           return (
             <div key={roleLabel} className="shape-pool-row">
               <div className="shape-pool-row-top">

@@ -617,19 +617,22 @@ zero rows *and leaves the table standing*.
 |---|---|---|
 | SQLite | Built in | Uses Node's own `node:sqlite`. No native module to compile. Reads and writes. |
 | Postgres | Supported | The `pg` driver is an optional dependency of the engine and installs by default (if your install omits optional dependencies, `npm install pg`). Reads `pg_catalog` for keys and row estimates. Reads and writes. Pools and the pooler mode: `--read-pool`, `--pooler`. |
-| MySQL / MariaDB | Paused | Not supported at 1.0: a `mysql://` or `mariadb://` URL is refused with `MySQL is not supported; use PostgreSQL or SQLite.` |
+| MySQL / MariaDB | Supported | `mysql://` and `mariadb://` URLs. Lazy-loads the optional `mysql2` driver when dialed (`npm install mysql2`). Reads and writes. |
+| DuckDB / Parquet | Supported | `duckdb:<path>`, `.duckdb`, `.ddb`, `.parquet`, `.pq`, or a directory of Parquet files. Lazy-loads `@duckdb/node-api` when dialed (`npm install @duckdb/node-api`). |
+| SQL Server (MSSQL) | Supported | `mssql://` and `sqlserver://` URLs. Lazy-loads the optional `mssql` driver when dialed (`npm install mssql`). |
+| ClickHouse | Built in | `clickhouse://`, `ch://`, and `clickhouse+https://` URLs. Zero extra npm driver — speaks ClickHouse's HTTP JSON interface directly. |
 | HTTP API | Built in | An API with an OpenAPI 3 spec: `--openapi <spec>` drafts a description of its lists and items in memory and serves them. Filters, sort and paging only as the API documents them; no totals. Read-only. |
 
 Adding another is one file implementing `Adapter` — `introspect`, `query`,
-`count`, `close` — plus a case in the engine's `adapters/connect.ts`. The shared
-`buildWhere` handles the dangerous part, so an adapter never builds a
-predicate itself.
+`count`, `close` — plus a case in the engine's `adapters/connect.ts` (or via
+`registerAdapter`). The shared `buildWhere` handles the dangerous part, so an
+adapter never builds a predicate itself.
 
 ## Options
 
 ```
 tablewalk                     no target: serve, and ask for one in the browser
-tablewalk <target>            a SQLite file path, sqlite:<path>, or postgres:// URL
+tablewalk <target>            a file (.db, .duckdb, .parquet) or URL (postgres://, mysql://, mssql://, clickhouse://)
 tablewalk migrate <command>   change the schema with versioned SQL files; up writes (below)
 tablewalk seed [<db>]         believable rows in a writable database (below)
 tablewalk journal [<db>]      keep a writable connection's Undo across restarts (below)
@@ -743,7 +746,7 @@ mistri --app <dir>            an App, served: the App framework's, npx @mistriwo
       --args <json>           with --call, --query or --sql-file: JSON object of arguments
       --sql-file <path>       run or export a .sql file (on disk or under --sql-dir) and exit
       --param <key=value>     with --sql-file or --call: bind :param or {{param}}; repeatable
-      --out <path>            with --sql-file, --query or --call export: write directly to this file (.csv, .ndjson, .json, or .gz)
+      --out <path>            with --sql-file, --query or --call export: write directly to this file (.csv, .xlsx, .ndjson, .json, or .gz)
       --batch [path|-]        run newline-delimited queries or JSON {"tool","args"}
                               calls over one session, print NDJSON, and exit
       --all-envs              with --query, --call or --batch: run a read-only

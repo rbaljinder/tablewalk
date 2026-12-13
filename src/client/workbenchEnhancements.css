@@ -736,15 +736,15 @@
   .wb-bd-chart-seg {
     display: inline-flex;
     align-items: center;
-    padding: var(--space-0h);
+    padding: var(--space-1);
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--ground);
-    gap: var(--space-0h);
+    gap: var(--space-1);
   }
 
   .wb-bd-chart-seg-btn {
-    padding: var(--space-0h) var(--space-2);
+    padding: var(--space-1) var(--space-2h);
     border: 0;
     border-radius: var(--radius-item, var(--radius));
     background: transparent;
@@ -768,7 +768,7 @@
   }
 
   .wb-bd-chart-select {
-    padding: var(--space-0h) var(--space-2);
+    padding: var(--space-1) var(--space-2);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius);
     background: var(--ground);

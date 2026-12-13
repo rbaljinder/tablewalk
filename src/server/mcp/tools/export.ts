@@ -31,6 +31,7 @@ import {
 import { MAX_LIMIT } from '@mistriwork/engine/shared/reads.js';
 import { resolveOrder, tableDialect, type Order } from '@mistriwork/engine/shared/schema.js';
 import { continueGroups, keysetAfter, keysetOrder, pageBounds } from '@mistriwork/engine/shared/keysetPage.js';
+import { buildXlsx } from '@mistriwork/engine/server/http/xlsxExport.js';
 import { bindTypedSqlParameters } from '../../../shared/sqlScript.js';
 import { resolveNamedView, resolveSavedQuery, shelfOf } from '../shelf.js';
 import { ENV_ARG, getConnectionRuntimePolicy, STATS, type Handler, ToolError } from '../toolkit.js';
@@ -44,10 +45,11 @@ export const definitions = [
       'tablewalk.json), `sql` (a read-only SELECT, as `sql` takes it) or `saved` (a named query from tablewalk.json ' +
       'or a `.sql` file from the connection SQL workspace, with optional `params` for `:param` / `{{param}}` placeholders). ' +
       'Pass `redact: true` to deterministically mask emails, phones, names, addresses and secrets in both the file and ' +
-      'the five-row sample. The file is csv (default), ndjson or json, in tablewalk-exports under the temp directory; the ' +
-      'answer is its absolute path, row and byte counts, the columns, five sample rows, and how to load it (DuckDB, ' +
-      'Python, head) — read the file with your own tools, not through this one. ndjson and csv (or their `.gz`) load ' +
-      'straight into Databricks and DuckDB; `compress: "gzip"` writes `.csv.gz`/`.ndjson.gz` for an upload. A `query` export pages through the ' +
+      'the five-row sample. The file is csv (default), ndjson, json or xlsx (styled Excel workbook with frozen headers ' +
+      'and auto-filter), in tablewalk-exports under the temp directory; the answer is its absolute path, row and byte ' +
+      'counts, the columns, five sample rows, and how to load it (DuckDB, Python, Excel, head) — read the file with ' +
+      'your own tools, not through this one. ndjson and csv (or their `.gz`) load straight into Databricks and DuckDB; ' +
+      '`compress: "gzip"` writes `.csv.gz`/`.ndjson.gz` for an upload. A `query` export pages through the ' +
       'whole result by key, so it has no row ceiling beyond `limit`; a `sql` export is one read capped at ' +
       `${MAX_LIMIT.toLocaleString('en-US')} rows and says so when it stopped short. At most two run at once.`,
     inputSchema: {
@@ -69,9 +71,9 @@ export const definitions = [
           description: 'Named parameter values to bind to `:param` or `{{param}}` placeholders when exporting `saved` or `sql`.',
           additionalProperties: { type: ['string', 'number', 'boolean', 'null'] },
         },
-        format: { type: 'string', enum: ['csv', 'ndjson', 'json'], description: 'Default csv.' },
+        format: { type: 'string', enum: ['csv', 'ndjson', 'json', 'xlsx'], description: 'Default csv.' },
         limit: { type: 'number', description: 'Rows wanted. Absent: every row (a `sql` export stops at the cap).' },
-        compress: { type: 'string', enum: ['gzip'], description: 'Gzip the file (`.gz`). Default: uncompressed.' },
+        compress: { type: 'string', enum: ['gzip'], description: 'Gzip the file (`.gz`). Default: uncompressed. Omit for xlsx.' },
         redact: { type: 'boolean', description: 'Deterministically mask PII and secrets in the exported file and sample.' },
         redact_columns: {
           type: 'array',
@@ -122,10 +124,12 @@ export const EXPORT_BATCH = 5_000;
 export const POSTGRES_EXPORT_BATCH = 25_000;
 /** The most rows an export paged by offset holds: past it the database re-reads every row before each batch. */
 export const EXPORT_OFFSET_ROWS = 100_000;
+/** Maximum rows buffered into a single in-memory OOXML `.xlsx` workbook. */
+export const EXPORT_XLSX_MAX_ROWS = 50_000;
 /** Exports running at once in this process. Each holds a statement and a file for as long as it reads. */
 export const EXPORTS_IN_FLIGHT = 2;
 const SAMPLE_ROWS = 5;
-const FORMATS = ['csv', 'ndjson', 'json'] as const;
+const FORMATS = ['csv', 'ndjson', 'json', 'xlsx'] as const;
 type Format = (typeof FORMATS)[number];
 
 let inFlight = 0;
@@ -168,7 +172,7 @@ export const handlers = {
   export: async ({ registry, args, adapter, schema, id }) => {
     const format = (args.format ?? 'csv') as string;
     if (!(FORMATS as readonly string[]).includes(format)) {
-      throw new ToolError('invalid_argument', 'export: "format" must be "csv", "ndjson" or "json".');
+      throw new ToolError('invalid_argument', 'export: "format" must be "csv", "ndjson", "json" or "xlsx".');
     }
     const text = typeof args.query === 'string' ? args.query.trim() : '';
     const namedView = typeof args.view === 'string' ? args.view.trim() : '';
@@ -195,6 +199,9 @@ export const handlers = {
       throw new ToolError('invalid_argument', 'export: "limit" must be a whole number of at least 1.');
     if (args.compress !== undefined && args.compress !== 'gzip') {
       throw new ToolError('invalid_argument', 'export: "compress" must be "gzip" when given.');
+    }
+    if (format === 'xlsx' && args.compress === 'gzip') {
+      throw new ToolError('invalid_argument', 'export: "xlsx" files are already ZIP-compressed; omit `compress`.');
     }
     const stem = args.name === undefined ? undefined : stemOf(String(args.name));
     const connRedacts = Boolean(registry && getConnectionRuntimePolicy(registry, id)?.redactsRows);
@@ -294,6 +301,9 @@ function clean(raw: string): string {
 
 function hintFor(format: Format, path: string): string {
   const quoted = path.replace(/'/g, "''");
+  if (format === 'xlsx') {
+    return `Open directly in Excel, Numbers, or Google Sheets; or load in Python with pandas.read_excel('${quoted}').`;
+  }
   return format === 'csv'
     ? `Load with DuckDB: read_csv_auto('${quoted}'); or \`head\` the file to see the columns.`
     : `Load with DuckDB: read_json_auto('${quoted}'); or \`head\` the file to see its shape.`;
@@ -639,36 +649,71 @@ async function writeExport(opts: {
   const sample: Row[] = [];
   const redactedSet = new Set<string>();
   let rows = 0;
+  let xlsxCapped = false;
   try {
     let batch = await source.next();
     const names = source.columns.map((c) => c.name);
-    if (format === 'csv') await put(`${names.map(csvCell).join(',')}\r\n`);
-    while (batch) {
-      /* Prefetch the next page while formatting and writing the current page to disk. */
-      const nextBatch = source.next();
-      nextBatch.catch(() => {});
-      let batchRows = batch.rows;
-      if (opts.mask && batchRows.length) {
-        const masked = opts.mask(batchRows);
-        batchRows = masked.rows;
-        for (const col of masked.maskedColumns) redactedSet.add(col);
+    if (format === 'xlsx') {
+      const xlsxRows: Row[] = [];
+      while (batch) {
+        const nextBatch = source.next();
+        nextBatch.catch(() => {});
+        let batchRows = batch.rows;
+        if (opts.mask && batchRows.length) {
+          const masked = opts.mask(batchRows);
+          batchRows = masked.rows;
+          for (const col of masked.maskedColumns) redactedSet.add(col);
+        }
+        for (const row of batchRows) {
+          if (rows >= EXPORT_XLSX_MAX_ROWS) {
+            xlsxCapped = true;
+            break;
+          }
+          const cleanRow = Object.fromEntries(names.map((n) => [n, plain(row[n]) ?? null]));
+          if (sample.length < SAMPLE_ROWS) sample.push(cleanRow);
+          xlsxRows.push(cleanRow);
+          rows++;
+        }
+        if (xlsxCapped) break;
+        batch = await nextBatch;
       }
-      const lines: string[] = [];
-      for (const row of batchRows) {
-        if (sample.length < SAMPLE_ROWS) sample.push(Object.fromEntries(names.map((n) => [n, plain(row[n]) ?? null])));
-        lines.push(lineOf(format, names, row, rows === 0));
-        rows++;
+      const workbook = buildXlsx({
+        sheetName: opts.stem || source.table || 'Export',
+        columns: names,
+        rows: xlsxRows,
+      });
+      await handle.write(workbook);
+      bytes = workbook.length;
+      await handle.close();
+    } else {
+      if (format === 'csv') await put(`${names.map(csvCell).join(',')}\r\n`);
+      while (batch) {
+        /* Prefetch the next page while formatting and writing the current page to disk. */
+        const nextBatch = source.next();
+        nextBatch.catch(() => {});
+        let batchRows = batch.rows;
+        if (opts.mask && batchRows.length) {
+          const masked = opts.mask(batchRows);
+          batchRows = masked.rows;
+          for (const col of masked.maskedColumns) redactedSet.add(col);
+        }
+        const lines: string[] = [];
+        for (const row of batchRows) {
+          if (sample.length < SAMPLE_ROWS) sample.push(Object.fromEntries(names.map((n) => [n, plain(row[n]) ?? null])));
+          lines.push(lineOf(format, names, row, rows === 0));
+          rows++;
+        }
+        await put(lines.join(''));
+        batch = await nextBatch;
       }
-      await put(lines.join(''));
-      batch = await nextBatch;
+      if (format === 'json') await put(rows ? '\n]\n' : '[]\n');
+      if (gzip) {
+        gzip.end();
+        /* The stream closes the handle it was made from when it finishes. */
+        await filing;
+        bytes = (await stat(path)).size;
+      } else await handle.close();
     }
-    if (format === 'json') await put(rows ? '\n]\n' : '[]\n');
-    if (gzip) {
-      gzip.end();
-      /* The stream closes the handle it was made from when it finishes. */
-      await filing;
-      bytes = (await stat(path)).size;
-    } else await handle.close();
   } catch (err) {
     /* Never leave half a file that looks whole. */
     gzip?.destroy();
@@ -676,7 +721,10 @@ async function writeExport(opts: {
     await unlink(path).catch(() => {});
     throw err;
   }
-  const note = source.note?.();
+  const sourceNote = source.note?.();
+  const note = xlsxCapped
+    ? `Stopped at ${EXPORT_XLSX_MAX_ROWS.toLocaleString('en-US')} rows (the .xlsx workbook cap). Use csv or ndjson for larger exports.`
+    : sourceNote;
   return {
     path,
     format,
@@ -684,7 +732,7 @@ async function writeExport(opts: {
     bytes,
     columns: source.columns,
     ms: Date.now() - started,
-    truncated: source.truncated(),
+    truncated: xlsxCapped || source.truncated(),
     paging: source.paging,
     ...(opts.mask || opts.alreadyRedacted
       ? {

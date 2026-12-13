@@ -8,7 +8,7 @@ Short answers, and the fix for each message tablewalk prints most often.
 ## Questions
 
 **Which databases does it read?**
-SQLite, built in through Node's own `node:sqlite`, and PostgreSQL. MySQL and MariaDB are not supported, and a `mysql://` URL is refused with a message saying so.
+SQLite (built in through Node's own `node:sqlite`), PostgreSQL, ClickHouse (built in over HTTP), plus MySQL / MariaDB (`mysql2`), DuckDB / Parquet (`@duckdb/node-api`), and SQL Server / MSSQL (`mssql`) via lazy-loaded optional drivers.
 
 **Will it change my data?**
 Not unless you let it. Every read runs in a read-only transaction, and a write needs both `"writable": true` on that connection in the config file and write mode turned on in the page. See [Writing](/docs/writing/).
@@ -33,8 +33,8 @@ Apps are built with mistri, the framework tablewalk grew alongside. Run the comm
 
 ## Messages
 
-**`MySQL is not supported; use PostgreSQL or SQLite.`**
-tablewalk reads SQLite and PostgreSQL only. The message can arrive at the end of a longer "Could not open the active connection" error, after a line about a missing password; the MySQL line is the one that matters.
+**Missing optional driver (`mysql2`, `@duckdb/node-api`, or `mssql`)**
+To keep cold installs lean, MySQL/MariaDB, DuckDB/Parquet, and SQL Server drivers are loaded on demand only when dialed. Install the matching package (`npm install mysql2`, `npm install @duckdb/node-api`, or `npm install mssql`) alongside tablewalk. SQLite, PostgreSQL, and ClickHouse work out of the box.
 
 **`Refused: this request arrived for host "…"`**
 You reached tablewalk by a name other than `localhost` or its bound address. Add the name with `--allowed-host` or `TABLEWALK_ALLOWED_HOSTS`. See [Deploying](/docs/deploying/#two-network-settings-to-get-right).

@@ -104,6 +104,8 @@ invoice sum total by customer_id.country_code.name as country
 - Up to three things to group by, and a path works as one of them.
 - Toggle **Chart** in the breakdown header to switch between horizontal **Bar**, **Line** (auto-selected for time buckets), and **Donut** views, pick any numeric measure, and click any bar, point, or slice to drill down into the matching rows.
 
+![Interactive breakdown bar chart grouping invoice totals by country via foreign-key path, with Bar, Line, and Donut toggles and live share readout](/shots/breakdown-charts.webp?v=1)
+
 ## When it cannot say it
 
 The language covers filtering, walking and counting. For window functions, CTEs, self-joins or multi-statement SQL files, open the drag-resizable SQL workbench (`⌘⇧↵` or **SQL** in the top bar). **Edit** in the SQL panel starts it from the statement your query compiled to, and **Plan** opens its execution plan directly.
@@ -112,7 +114,7 @@ The language covers filtering, walking and counting. For window functions, CTEs,
 - **Connection-scoped `.sql` workspaces and history** — open **Files** to attach a local `.sql` folder (on loopback, or via `--sql-dir` / `"sqlDir"` in `tablewalk.json`) or **Import folder…** in the browser, work across multiple file and scratch console tabs with `⌘S` save, and browse per-database execution **History**. Sibling environments share the same workspace folder automatically, and workspace `.sql` files are also runnable from the [CLI](/docs/cli/#agents) (`--sql-file`, `--param`, `--out`) and [MCP](/docs/mcp/#exporting-data).
 - **Statement-at-caret, multi-statement scripts and inline parameters** — `⌘↵` runs your selection or the statement under the caret; multi-statement files also offer **Run script** (executing statements in sequence and stopping on the first error). Any `:param` or `{{param}}` placeholder opens an inline parameter bar remembered per database.
 - **Explain, Verify DDL and Compare envs** — **Explain** inspects `EXPLAIN` (PostgreSQL) or `EXPLAIN QUERY PLAN` (SQLite) without executing writes or returning rows, highlighting sequential scans (`seq scan`) and index seeks (`index`); **Verify DDL** dry-runs candidate `CREATE`, `ALTER`, `DROP` or `COMMENT ON` statements in an isolated SQLite copy or rolled-back PostgreSQL transaction and reports structural schema changes and new `lint` findings; and when sibling environments (`local`, `staging`, `prod`) exist, **Compare envs** runs a read-only `SELECT` across every tier in parallel with an inline **Diff envs** row-diff view.
-- **Exports and numeric aggregates** — copy raw SQL results as CSV, JSON, Markdown, `INSERT` or `IN (…)`, download `.csv`, and inspect automatic `sum / avg / min / max` aggregates beneath the result grid.
+- **Exports and numeric aggregates** — copy raw SQL results as CSV, JSON, Markdown, `INSERT` or `IN (…)`, download `.csv` or native Excel `.xlsx`, and inspect automatic `sum / avg / min / max` aggregates beneath the result grid.
 
 A statement runs read-only, the same as a query. See [Writing](/docs/writing/) for the one exception, and [Browsing](/docs/browsing/#sql-workbench-and-sql-workspaces) for more on workspaces and grid ergonomics.
 

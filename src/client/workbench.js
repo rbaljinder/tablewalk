@@ -89,11 +89,15 @@ const runQueryText = (raw) => {
 function start(boot) {
   if (kit) return;
   kit = boot;
-  /* The Workbench's journal, which each of its writes reports to (undo.js). */
+  /* The Workbench's journal, which each of its writes reports to (undo.js), plus lazy 3-way conflict resolution. */
   installShell({
     undo: { refresh: refreshUndo, last: undoLast, toast: undoToast },
     /* The page builder, which a saved page's Layout opens (PageRoom.tsx). */
     editPage: (page, options) => void import('./pagebuilder.js').then((m) => m.openBuilder(/** @type {any} */ (page), options)),
+    slots: {
+      ...shell().slots,
+      RecordConflictDialog: onDemand(() => import('@mistriwork/kit/client/components/RecordConflictDialog.js'), 'RecordConflictDialog'),
+    },
   });
   /* What a store opens (surfaces.js; connections.js's Manage): a store never
      imports the component or manager that imports it, so the loop between them

@@ -24,7 +24,7 @@ Connections appear in the picker at the top of the page, and each opens when it 
 | Field | What it does |
 | --- | --- |
 | `name` | The name in the picker, and the first segment of every [address](/docs/browsing/#addresses). |
-| `url` | A SQLite path (`.db`, `.sqlite`, `.sqlite3`, `sqlite:<path>`) or a `postgres://` URL. |
+| `url` | A database file (`.db`, `.sqlite`, `.sqlite3`, `sqlite:<path>`, `duckdb:<path>`, `.duckdb`, `.parquet`, or a Parquet directory) or URL (`postgres://`, `mysql://`, `mariadb://`, `mssql://`, `sqlserver://`, `clickhouse://`, `ch://`, `clickhouse+https://`). Optional peer drivers (`mysql2`, `@duckdb/node-api`, `mssql`) are lazy-loaded when dialed; ClickHouse uses native HTTP with zero extra driver. |
 | `database` / `env` | Optional logical database group (`"billing"`) and environment (`"local"`, `"staging"`, `"prod"`), grouping sibling environments across the UI and MCP (`billing@staging`). |
 | `schemas` | PostgreSQL only: the schemas to read. All user schemas when left out. |
 | `writable` | `true` allows [writes](/docs/writing/) on this connection. Off by default, and enforced by the server. |

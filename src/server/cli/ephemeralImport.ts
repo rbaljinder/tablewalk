@@ -21,15 +21,26 @@ export interface EphemeralImportResult {
   cleanup: () => void;
 }
 
-/** Fast check before importing this module or touching disk when obviously a DB URL or SQLite file. */
+/** Fast check before importing this module or touching disk when obviously a DB URL or SQLite/DuckDB/Parquet target. */
 export function maybeStaticImportTarget(raw: string | undefined): boolean {
   if (!raw) return false;
   const trimmed = raw.trim();
-  if (!trimmed || /^(?:postgres(?:ql)?:|mysql:|mariadb:|sqlite:|file:|https?:)/i.test(trimmed)) return false;
-  if (/\.(?:db|sqlite|sqlite3)$/i.test(trimmed)) return false;
+  if (
+    !trimmed ||
+    /^(?:postgres(?:ql)?:|mysql:|mariadb:|mssql:|sqlserver:|clickhouse(?:\+https?)?:|ch(?:\+https?)?:|duckdb:|sqlite:|file:|https?:)/i.test(
+      trimmed,
+    )
+  ) {
+    return false;
+  }
+  if (/\.(?:db|sqlite|sqlite3|duckdb|ddb|parquet|pq)$/i.test(trimmed)) return false;
   if (IMPORTABLE_EXT.test(trimmed)) return true;
   try {
-    return statSync(trimmed, { throwIfNoEntry: false })?.isDirectory() ?? false;
+    if (!statSync(trimmed, { throwIfNoEntry: false })?.isDirectory()) return false;
+    const entries = readdirSync(trimmed);
+    /* Directories of .parquet files belong to DuckDB, not ephemeral SQLite hydration. */
+    if (entries.some((name) => /\.(?:parquet|pq)$/i.test(name))) return false;
+    return true;
   } catch {
     return false;
   }

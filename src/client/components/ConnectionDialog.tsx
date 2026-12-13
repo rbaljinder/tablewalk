@@ -14,6 +14,7 @@ import {
   DRIVERS,
   buildConnectionUrl,
   isEnvReference,
+  isFileDriver,
   looksSchemeless,
   parseConnectionUrl,
   redactConnectionUrl,
@@ -78,7 +79,7 @@ const envName = (value: string) =>
 /** The database's own name is what people call it out loud, so that is the suggestion. */
 function suggestedName(parts: Parts): string {
   return (
-    parts.driver === 'sqlite'
+    isFileDriver(parts.driver)
       ? (String(parts.file ?? '')
           .split('/')
           .pop() ?? '')
@@ -361,8 +362,12 @@ export function ConnectionDialog({
               onValueChange={(driver) => updateParts({ ...parts, driver })}
             />
           </label>
-          {parts.driver === 'sqlite' ? (
-            <div className="conn-parts">{part(say('file'), 'file', { placeholder: '/path/to/database.sqlite' })}</div>
+          {isFileDriver(parts.driver) ? (
+            <div className="conn-parts">
+              {part(say('file'), 'file', {
+                placeholder: parts.driver === 'duckdb' ? '/path/to/analytics.duckdb' : '/path/to/database.sqlite',
+              })}
+            </div>
           ) : (
             <div className="conn-parts">
               {part(say('host'), 'host', { placeholder: '127.0.0.1' })}
@@ -492,7 +497,7 @@ export function ConnectionDialog({
             aria-label={say('postgresSchemasToBrowse')}
           />
         </label>
-        {parts.driver !== 'sqlite' ? (
+        {!isFileDriver(parts.driver) ? (
           <details className="conn-pool-details" open={Boolean(connectTimeout || queryTimeout)}>
             <summary>{say('poolTimeouts')}</summary>
             <div className="conn-dialog-env-grid">

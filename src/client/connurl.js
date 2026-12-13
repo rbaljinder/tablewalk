@@ -15,10 +15,13 @@
  */
 
 /** What each driver assumes when a port is not given. */
-export const DEFAULT_PORTS = { postgres: 5432 };
+export const DEFAULT_PORTS = { postgres: 5432, mysql: 3306, mariadb: 3306, mssql: 1433, clickhouse: 8123 };
 
 /** The drivers a connection can name, in the order the picker offers them. */
-export const DRIVERS = ['postgres', 'sqlite'];
+export const DRIVERS = ['postgres', 'sqlite', 'mysql', 'mariadb', 'duckdb', 'mssql', 'clickhouse'];
+
+const FILE_DRIVERS = new Set(['sqlite', 'duckdb']);
+const DUCKDB_FILE_RE = /\.(?:duckdb|ddb|parquet|pq)$/i;
 
 const EMPTY = {
   driver: 'postgres',
@@ -34,9 +37,9 @@ const EMPTY = {
 /**
  * Take a connection string apart.
  *
- * A SQLite target is a bare path with no structure to read, so it comes back
- * as `{ driver: 'sqlite', file }` and nothing else — pretending a file path
- * has a host and a user would be inventing fields to fill boxes with.
+ * A SQLite or DuckDB/Parquet target is a file path with no host/user structure,
+ * so it comes back as `{ driver, file }` and nothing else — pretending a file
+ * path has a host and a user would be inventing fields to fill boxes with.
  *
  * Anything unparseable comes back as the empty shape rather than throwing:
  * this runs on a keystroke while someone is halfway through typing, and a
@@ -45,6 +48,11 @@ const EMPTY = {
 export function parseConnectionUrl(url) {
   const text = String(url ?? '').trim();
   if (!text) return { ...EMPTY };
+
+  /* `duckdb:<path>` or a bare `.duckdb` / `.parquet` path belongs to DuckDB. */
+  if (/^duckdb:/i.test(text) || (!/^[a-z][\w+.-]*:\/\//i.test(text) && DUCKDB_FILE_RE.test(text))) {
+    return { ...EMPTY, driver: 'duckdb', file: text.replace(/^duckdb:(\/\/)?/i, '') };
+  }
 
   /* No scheme means a file, which is how SQLite is named everywhere else in
      this tool. `sqlite:` is accepted because people write it. */
@@ -61,7 +69,20 @@ export function parseConnectionUrl(url) {
 
   const rawDriver = parsed.protocol.replace(/:$/, '').toLowerCase();
   if (rawDriver === 'sqlite') return { ...EMPTY, driver: 'sqlite', file: parsed.pathname };
-  const driver = rawDriver === 'postgresql' ? 'postgres' : DRIVERS.includes(rawDriver) ? rawDriver : 'postgres';
+  if (rawDriver === 'duckdb') return { ...EMPTY, driver: 'duckdb', file: parsed.pathname };
+  const normalized =
+    rawDriver === 'postgresql'
+      ? 'postgres'
+      : rawDriver === 'sqlserver'
+        ? 'mssql'
+        : rawDriver === 'ch' ||
+            rawDriver === 'clickhouse+http' ||
+            rawDriver === 'clickhouse+https' ||
+            rawDriver === 'ch+http' ||
+            rawDriver === 'ch+https'
+          ? 'clickhouse'
+          : rawDriver;
+  const driver = DRIVERS.includes(normalized) ? normalized : 'postgres';
 
   const safeDecode = (s) => {
     try {
@@ -157,9 +178,19 @@ export function isEnvReference(value) {
  * failure reads as "could not connect" rather than "your password has an @
  * in it".
  */
+/** Whether a driver names a local file/directory rather than a network host. */
+export function isFileDriver(driver) {
+  return FILE_DRIVERS.has(String(driver ?? '').toLowerCase());
+}
+
 export function buildConnectionUrl(parts) {
   const p = { ...EMPTY, ...parts };
   if (p.driver === 'sqlite') return String(p.file ?? '').trim();
+  if (p.driver === 'duckdb') {
+    const file = String(p.file ?? '').trim();
+    if (!file) return '';
+    return DUCKDB_FILE_RE.test(file) || /^duckdb:/i.test(file) ? file : `duckdb:${file}`;
+  }
 
   const host = String(p.host ?? '').trim();
   if (!host) return '';
