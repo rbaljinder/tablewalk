@@ -1,4 +1,5 @@
 import type { Query, Result } from './query';
+import { lines, purchases, otherInvoice } from './challenge';
 import { showRecord } from './record';
 import { enableFullscreen } from './fullscreen';
 
@@ -6,7 +7,7 @@ const demo = document.querySelector<HTMLElement>('#demo')!;
 const button = (name: string) => demo.querySelector<HTMLButtonElement>('[data-' + name + ']')!;
 const input = demo.querySelector('textarea')!;
 const tables = demo.querySelector('select')!;
-const status = demo.querySelector<HTMLElement>('[role=status]')!;
+const status = demo.querySelector<HTMLElement>('.foot [role=status]')!;
 const results = demo.querySelector<HTMLElement>('.results')!;
 const hint = demo.querySelector<HTMLElement>('.hint')!;
 const steps = demo.querySelectorAll<HTMLButtonElement>('[data-example]');
@@ -17,13 +18,14 @@ const catalog = demo.querySelector<HTMLElement>('.catalog')!;
 const dialog = demo.querySelector('dialog')!;
 const pageSize = () => dialog.open ? 20 : 6;
 const money = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const lines = (invoice: number) => 'invoice_line invoice_id = ' + invoice + ' show sku, sku.name, quantity sort line_no';
-const purchases = (sku: string) => 'invoice_line invoice_id.customer_id = 1 and sku = ' + JSON.stringify(sku)
-  + ' show invoice_id, line_no, quantity sort invoice_id, line_no';
+const challenge = demo.querySelector<HTMLElement>('.challenge')!;
+const prompt = demo.querySelector<HTMLElement>('[data-prompt]')!;
+const solved = demo.querySelector<HTMLElement>('[data-solved]')!;
+const answer = demo.querySelector<HTMLElement>('[data-answer]')!;
 const examples = [input.value, lines(1897), purchases('SKU-1030')];
 const hints = [
   hint.textContent!,
-  'Pick a product code to see every time Harbour Freight bought that product.',
+  'Follow SKU-1030 to find the other Harbour Freight invoice for that product.',
   'Follow an invoice number back to the other products in that order.',
 ];
 
@@ -82,6 +84,7 @@ function run(entry: Entry, remember = true, convert = false) {
     : hints[entry.step];
   button('back').disabled = !history.length;
   button('prev').disabled = button('next').disabled = true;
+  challenge.hidden = true;
   results.replaceChildren();
   // Cancel any previous query, including a long-running recursive CTE.
   if (timeout) {
@@ -123,6 +126,10 @@ function run(entry: Entry, remember = true, convert = false) {
     result = data.result;
     if (showSql) return run({ mode: 'sql', text: data.result.sql, offset: 0 });
     render();
+    if (!pane.hidden && current.step !== undefined && current.step > 0) {
+      if (!solved.hidden) answer.focus();
+      else results.focus({ preventScroll: true });
+    }
   };
 }
 
@@ -161,6 +168,24 @@ function closeRecord() {
   results.focus({ preventScroll: true });
 }
 
+function displayChallenge(data: Result) {
+  const other = current.step === 2 ? otherInvoice(current.text, data) : undefined;
+  const step = current.step;
+  const text = step === 1 && current.text !== examples[1]
+    ? 'Pick a product code to see every time Harbour Freight bought that product.'
+    : step === undefined ? '' : hints[step];
+  if (step !== undefined) hint.textContent = other ? 'You found the other invoice. Try the next question in the results.' : text;
+  challenge.hidden = other === undefined && !(dialog.open && text);
+  solved.hidden = other === undefined;
+  prompt.hidden = !solved.hidden;
+  prompt.textContent = text;
+  if (other !== undefined) {
+    answer.textContent = 'Found it! Invoice ' + other + ' also includes SKU-1030.';
+    button('followup').textContent = 'What else was on invoice ' + other + '? →';
+    button('followup').onclick = () => explore(lines(other), 1);
+  }
+}
+
 function render() {
   if (!result) return;
   const { rows, columns, truncated, base, start } = result;
@@ -177,6 +202,7 @@ function render() {
     return showRecord(panel, result, record - start, (text, single) =>
       run({ text, mode: 'tablewalk', offset: 0, record: single ? 0 : undefined }));
   }
+  displayChallenge(result);
   const end = Math.min(offset + pageSize(), rows.length);
   button('prev').disabled = current.offset === 0;
   button('next').disabled = end === rows.length && !(base && truncated);

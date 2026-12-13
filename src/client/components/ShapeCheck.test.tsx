@@ -265,3 +265,22 @@ test('a clean schema says so', async () => {
   draw(<ShapeCheckDialog onClose={() => {}} />);
   await screen.findByText(/Nothing to report/);
 });
+
+test('possible links are unverified and separate from schema findings', async () => {
+  const user = userEvent.setup();
+  mockState.schema = {
+    tables: [
+      { id: 'customer', name: 'customer', columns: [{ name: 'id', primaryKey: true, type: 'INTEGER' }] },
+      { id: 'invoice', name: 'invoice', columns: [{ name: 'customer_id', type: 'integer' }] },
+    ],
+    foreignKeys: [],
+  };
+  draw(<ShapeCheckDialog onClose={vi.fn()} />);
+  const summary = await screen.findByText('1 possible relationship · unverified');
+  await user.click(summary);
+  expect(screen.getByText('invoice.customer_id')).toBeVisible();
+  expect(screen.getByText('customer.id')).toBeVisible();
+  expect(screen.getByText('Both columns use INTEGER')).toBeVisible();
+  expect(screen.getByText(/Nothing to report/)).toBeVisible();
+  expect(gone).toEqual([]);
+});

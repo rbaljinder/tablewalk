@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1
+
+- **Check the shape** flags possible missing foreign keys using only visible column names, types and primary keys.
+  Suggestions are marked unverified and kept separate from declared relationships. No rows are sampled.
+- **Extract fixture** shows which limits may have cut a sample short and which columns were masked before you copy SQL or JSON.
+- **Browser demo** adds a guided invoice investigation, a second question and a command to repeat the exercise locally.
+
 ## 1.2.0
 
 Built on `@mistriwork/engine`, `@mistriwork/kit`, and `@mistriwork/ui` at exact version `1.14.0`.

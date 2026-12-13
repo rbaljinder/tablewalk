@@ -1228,6 +1228,8 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     const maskInput = document.createElement('input');
     maskInput.type = 'checkbox';
     maskInput.checked = maskPii;
+    // The connection policy is enforced even if a caller asks for raw rows.
+    maskInput.disabled = Boolean(activeConn?.redactsRows);
     const maskSpan = document.createElement('span');
     maskSpan.textContent = say('fixtureMaskPii');
     maskLabel.append(maskInput, maskSpan);
@@ -1258,6 +1260,14 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     toolbar.append(checks, actions);
 
     const pre = document.createElement('pre');
+    const notices = document.createElement('div');
+    notices.className = 'wb-fixture-notices';
+    notices.setAttribute('role', 'status');
+    const notice = (/** @type {string} */ text) => {
+      const line = document.createElement('div');
+      line.textContent = text;
+      notices.append(line);
+    };
     pre.className = 'wb-fixture-pre';
     pre.textContent = say('fixtureLoading');
 
@@ -1300,6 +1310,9 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     const loadFixture = () => {
       const seq = ++reqSeq;
       latestData = null;
+      notices.replaceChildren();
+      copyBtn.disabled = true;
+      copyBtn.textContent = say('fixtureCopyBtn');
       statsSpan.textContent = '';
       pre.textContent = say('fixtureLoading');
       void api('/api/agent/call', {
@@ -1322,7 +1335,13 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
           const tablesArr = Array.isArray(sc.tables) ? sc.tables : [];
           const rowTotal = tablesArr.reduce((sum, t) => sum + (Array.isArray(t.rows) ? t.rows.length : 0), 0);
           statsSpan.textContent = say('fixtureStats', { count: rowTotal, tables: tablesArr.length });
+          // Keep metadata out of the copied SQL and insert_graph payloads.
+          // Hitting a per-child limit does not prove there were additional rows.
+          if (sc.truncated?.length) notice(say('fixtureLimits', { reasons: sc.truncated.join(' · ') }));
+          if (sc.redactedColumns?.length) notice(say('fixtureMasked', { columns: sc.redactedColumns.join(', ') }));
+          else if (sc.redacted) notice(say('fixtureNoMaskedColumns'));
           latestData = { sql: sc.sql, tables: tablesArr };
+          copyBtn.disabled = false;
           renderOutput();
         })
         .catch(() => {
@@ -1339,7 +1358,7 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
       loadFixture();
     });
 
-    card.append(head, toolbar, pre);
+    card.append(head, toolbar, notices, pre);
     backdrop.append(card);
     (portalRoot() ?? shellBody()).append(backdrop);
     closeBtn.focus();

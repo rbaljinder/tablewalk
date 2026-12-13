@@ -1,4 +1,5 @@
 ---
+import CopyCode from './CopyCode.astro';
 import { Icon } from '@astrojs/starlight/components';
 ---
 
@@ -12,7 +13,7 @@ import { Icon } from '@astrojs/starlight/components';
       <li><button data-example="1">Invoice</button></li>
       <li><button data-example="2">Product</button></li>
     </ol>
-    <p class="hint" aria-live="polite">Open invoice 1897, then follow SKU-1030. Which other invoice includes that product?</p>
+    <p class="hint" aria-live="polite">Which other Harbour Freight invoice includes SKU-1030? Select the blue 1897 link to start.</p>
     <a class="read" href="/docs/getting-started/#start-the-demo">Run the full demo locally <Icon name="right-arrow" /></a>
   </div>
   <div class="dock" data-pagefind-ignore>
@@ -52,6 +53,18 @@ import { Icon } from '@astrojs/starlight/components';
               <a href="/docs/query/">Query guide <Icon name="right-arrow" /></a>
               <span>Ctrl / ⌘ + Enter</span>
               <button data-run aria-keyshortcuts="Control+Enter Meta+Enter"><svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M2 1L11 6L2 11Z"/></svg> Run</button>
+            </div>
+          </div>
+          <div class="challenge" hidden>
+            <p data-prompt></p>
+            <div data-solved hidden>
+              <strong tabindex="-1" data-answer></strong>
+              <p>Both invoices belong to Harbour Freight. The query follows each line to its invoice and checks the customer ID.</p>
+              <button data-followup></button>
+              <div class="repeat">
+                <span>Repeat in the local app</span>
+                <CopyCode text="npx tablewalk --demo" label="Copy local demo command" />
+              </div>
             </div>
           </div>
           <div class="results" role="region" aria-label="Query results" tabindex="0">
@@ -131,6 +144,13 @@ import { Icon } from '@astrojs/starlight/components';
   textarea { display: block; width: 100%; resize: vertical; min-height: 4.5rem; max-height: 20rem; margin: .7rem 0; padding: .65rem .8rem; border-radius: .4rem; border: 1px solid var(--sl-color-gray-5); background: var(--tw-code-bg); color: var(--sl-color-white); font: .86rem/1.5 var(--sl-font-mono); }
   .actions span { font-size: .72rem; color: var(--sl-color-gray-3); }
   .actions [data-run] { background: #254dd2; padding: .38rem 1rem; border-radius: .42rem; color: white; }
+  .challenge { background: var(--sl-color-accent-low); border-top: 1px solid var(--sl-color-hairline); padding: .85rem 1.25rem; font-size: .84rem; }
+  .challenge p { margin: 0; color: var(--sl-color-gray-1); }
+  .challenge strong { color: var(--sl-color-white); font-size: 1rem; }
+  .challenge [data-followup] { margin-top: .45rem; text-align: left; }
+  .challenge .repeat { margin-top: .75rem; display: flex; align-items: center; flex-wrap: wrap; gap: .3rem 1rem; font-size: .78rem; }
+  .challenge :global(.command) { font-size: .78rem; min-height: 2rem; }
+  .challenge :global(.command button) { padding: .4rem; }
   .results { overflow: auto; max-height: 23rem; }
   .results :global(table) { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   .results :global(:is(th,td)) { text-align: left; padding: .52rem 1.25rem; line-height: 1.55; border-top: 1px solid var(--sl-color-hairline); white-space: nowrap; }
@@ -172,7 +192,7 @@ import { Icon } from '@astrojs/starlight/components';
   dialog .explorer { height: 100%; min-height: 0; border: 0; border-radius: 0; }
   dialog .results, dialog .record { max-height: none; }
   dialog .pane { overflow: auto; }
-  dialog .editor { flex: none; }
+  dialog .editor, dialog .challenge { flex: none; }
   dialog .results { flex: 1; min-height: 10rem; }
   dialog .foot { flex: none; }
   dialog [data-expand] svg { display: none; }
@@ -195,7 +215,7 @@ import { Icon } from '@astrojs/starlight/components';
   }
   @media (max-width: 42rem) {
     .explorer { font-size: .8rem; }
-    .bar, .editor, .foot { padding: .7rem; }
+    .bar, .editor, .foot, .challenge { padding: .7rem; }
     .bar, .foot, .tools { font-size: .75rem; gap: .4rem; }
     .results :global(:is(th,td)) { padding: .62rem .27rem; font-size: .74rem; }
     .actions span, .bar > span, [data-expand] span { display: none; }

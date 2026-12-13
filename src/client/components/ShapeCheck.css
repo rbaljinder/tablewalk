@@ -24,6 +24,34 @@
     overflow: hidden;
   }
 
+  .shape-suggestions {
+    padding: var(--space-3);
+    margin-block: var(--space-3);
+    background: var(--ground);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow-wrap: anywhere;
+    font: var(--text-sm) var(--face-ui, var(--sans));
+  }
+  .shape-suggestions summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .shape-suggestions ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .shape-suggestions li {
+    border-top: 1px solid var(--line);
+    padding-block: var(--space-2);
+  }
+  .shape-suggestions li span {
+    display: block;
+    color: var(--ink-subtle);
+    font-size: var(--text-xs);
+  }
+
   .shape-dialog-head {
     display: flex;
     align-items: center;

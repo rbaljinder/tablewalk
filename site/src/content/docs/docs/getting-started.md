@@ -45,7 +45,21 @@ From invoice **1001**, follow **invoice_line** to see the two items. The first l
 
 ![Invoice 1001 showing the customer link and two invoice lines with clickable product codes](/shots/invoice.webp?v=1)
 
-Use **Back** to retrace your steps. Press `Ctrl+C` in the terminal to stop the server when you’re done.
+Use **Back** to retrace your steps.
+
+## Find a repeat purchase
+
+Try the [browser challenge](/#demo). Start with Harbour Freight’s invoice **1897** and follow **SKU-1030**. Which other invoice includes that product?
+
+To check your answer in the local demo, paste this query into the query bar. The customer filter keeps purchases by other customers out of the results.
+
+```text
+invoice_line invoice_id.customer_id = 1 and sku = "SKU-1030" show invoice_id, line_no, quantity sort invoice_id, line_no
+```
+
+You should see **1765** and **1897**. Open invoice **1765** and follow **invoice_line** to see what else the customer bought.
+
+Press `Ctrl+C` in the terminal to stop the server when you’re done.
 
 ## What you can open
 

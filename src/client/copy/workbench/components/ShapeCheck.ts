@@ -3,12 +3,17 @@ import { defineMessages } from '@mistriwork/kit/client/messages.js';
 
 export const say = defineMessages({
   checkTheShape: 'Check the shape',
+  possibleLinks: { one: '{count} possible relationship · unverified', other: '{count} possible relationships · unverified' },
+  possibleLinksWhy:
+    'Each _id column matches a table name and the type of its single primary key. No rows were read. These suggestions do not change joins or the database.',
+  possibleLinkType: 'Both columns use {type}',
+  possibleLinksCapped: 'Showing the first 50 suggestions.',
   readingTheCatalog: 'Reading the catalog…',
   scanningPerfStats: 'Inspecting indexes and scan statistics…',
   scanningDataAnomalies: 'Scanning tables for relational anomalies…',
   comparingEnvironments: 'Comparing schemas…',
   highMediumLowRead: '{high} high, {medium} medium, {low} low — read from the catalog alone: no queries, no guesses about intent.',
-  nothingToReportNoMissing: 'Nothing to report: no missing keys, unindexed references or naive timestamps.',
+  nothingToReportNoMissing: 'Nothing to report from schema lint.',
   perfSummary: '{high} high, {medium} medium, {low} low across {tables} scanned tables.',
   noPerfFindings: 'No duplicate indexes, scan hotspots, bloat, or missing planner statistics detected.',
   anomaliesSummary: '{high} high, {medium} medium, {low} low across {tables} scanned tables.',

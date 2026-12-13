@@ -8,16 +8,17 @@
  *   4. Join paths (`path`) — shortest foreign-key walks, index coverage, & runnable query hints
  *   5. Environment drift (`diff`) — schema differences across sibling environments
  */
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, breakdownView, currentEntry, findTable, go, state, tableView } from '@mistriwork/kit/client/core.js';
 import { formatNumber } from '@mistriwork/kit/client/locale.js';
 import { looksLikeBreakdown } from '@mistriwork/engine/shared/breakdowntext.js';
-import type { TableMeta } from '@mistriwork/engine/shared/schema.js';
+import type { DatabaseSchema, TableMeta } from '@mistriwork/engine/shared/schema.js';
 import { Modal, type ModalHandle } from '@mistriwork/ui/Modal.js';
 import { Tabs, type TabItem } from '@mistriwork/ui/Tabs.js';
 import { barSpan, extentOf, formatChartNumber, valueScale } from '@mistriwork/ui/charts/core.js';
 import { enrichConnectionsWithEnvironments, type EnvironmentTier } from '../../shared/environments.js';
+import { suggestRelationships } from '../../shared/relationshipSuggestions.js';
 import type { ForeignKeyPath } from '../../shared/path.js';
 import { say } from '../copy/workbench/components/ShapeCheck.js';
 import './ShapeCheck.css';
@@ -272,10 +273,12 @@ export function ShapeCheckDialog({ onClose, initialTab = 'lint' }: { onClose: ()
   const appState = state as {
     activeConnection?: string;
     connections?: ShapeConn[];
-    schema?: { tables?: TableMeta[] };
+    schema?: Pick<DatabaseSchema, 'tables' | 'foreignKeys'>;
   };
   const activeId = appState.activeConnection ?? '';
   const schemaTables = appState.schema?.tables ?? [];
+  const schema = appState.schema;
+  const suggestions = useMemo(() => (schema?.foreignKeys && tab === 'lint' ? suggestRelationships(schema) : []), [schema, tab]);
   const topEntry = currentEntry() as { table?: string } | undefined;
   const defaultFrom = (topEntry?.table && schemaTables.find((t) => t.id === topEntry.table)?.id) ?? schemaTables[0]?.id ?? '';
   const defaultTo = schemaTables.find((t) => t.id !== defaultFrom)?.id ?? schemaTables[1]?.id ?? defaultFrom;
@@ -500,6 +503,27 @@ export function ShapeCheckDialog({ onClose, initialTab = 'lint' }: { onClose: ()
                   : say('nothingToReportNoMissing')}
               </span>
             </p>
+            {suggestions.length > 0 && (
+              <details className="shape-suggestions">
+                <summary>{say('possibleLinks', { count: suggestions.length })}</summary>
+                <p>{say('possibleLinksWhy')}</p>
+                <ul>
+                  {suggestions.slice(0, 50).map(({ source, column, target, key, type }) => (
+                    <li key={JSON.stringify([source, column])}>
+                      <code>
+                        {source}.{column}
+                      </code>{' '}
+                      →{' '}
+                      <code>
+                        {target}.{key}
+                      </code>
+                      <span>{say('possibleLinkType', { type })}</span>
+                    </li>
+                  ))}
+                </ul>
+                {suggestions.length > 50 && <p>{say('possibleLinksCapped')}</p>}
+              </details>
+            )}
             {groupFindings(findings).map(([table, list]) => {
               const meta = findTable(table) as TableMeta | undefined;
               return (

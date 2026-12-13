@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import initSqlJs from 'sql.js';
+import { lines, purchases, otherInvoice } from './src/demo/challenge.ts';
 import { createDemo } from './src/demo/query.ts';
 
 const { schema, bytes } = JSON.parse(readFileSync(new URL('./dist/demo.json', import.meta.url)));
@@ -13,11 +14,17 @@ test('the guided walk follows live demo rows through a customer, invoice and pro
   const invoices = query('invoice customer_id.name = "Harbour Freight" show id sort id');
   assert.deepEqual(invoices.rows.flat(), [1001, 1002, 1201, 1240, 1765, 1897]);
   assert.deepEqual(sql(invoices.sql).rows, invoices.rows);
-  const items = query('invoice_line invoice_id = 1897 show sku, sku.name sort line_no');
+  const items = query(lines(1897));
   assert.equal(items.links.sku, 'product sku');
   assert.ok(items.rows.some(([sku]) => sku === 'SKU-1030'));
-  const purchases = query('invoice_line invoice_id.customer_id = 1 and sku = "SKU-1030" show invoice_id sort invoice_id');
-  assert.deepEqual(purchases.rows.flat(), [1765, 1897]);
+  const text = purchases('SKU-1030');
+  const result = query(text);
+  assert.equal(otherInvoice(text, result), 1765);
+  assert.equal(otherInvoice(purchases('SKU-1000'), result), undefined);
+  assert.equal(otherInvoice(text, {columns: ['invoice_id'], rows: [[1897], [1897]]}), undefined);
+  assert.equal(otherInvoice(text, {columns: ['invoice_id'], rows: [[1765]]}), undefined);
+  assert.equal(otherInvoice(text, {columns: ['invoice_id'], rows: [[1897], [3456]]}), 3456);
+  assert.ok(query(lines(1765)).rows.some(([sku]) => sku !== 'SKU-1030'));
 });
 
 test('the chart and editable SQL agree with the product tour', () => {
