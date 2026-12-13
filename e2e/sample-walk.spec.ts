@@ -78,6 +78,14 @@ test('a view opens the matching account and saving a copy leaves the example int
     await button('Layout options').click();
     await expect(editor.locator('.pb-layout-controls').first()).toBeVisible();
     await button('Layout options').click();
+    for (const [width, height] of [
+      [390, 844],
+      [320, 690],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(editor.getByLabel('Page name')).toBeInViewport({ ratio: 1 });
+      await expect(editor.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({ ratio: 1 });
+    }
     await editor.getByLabel('Page name').fill('Review copy');
     await editor.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.locator('.page-title')).toHaveText('Review copy');

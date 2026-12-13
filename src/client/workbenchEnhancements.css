@@ -1014,8 +1014,8 @@
   #wb-sample-walk .wb-walk-dismiss { position: absolute; inset-inline-end: var(--space-1); top: var(--space-1); }
   @media(max-width: 640px) {
     #wb-sample-walk {padding: var(--space-3);}
-    #wb-sample-walk strong {padding-inline-end: 2.6rem;}
+    #wb-sample-walk div:first-child { padding-inline-end: 2.5rem; }
     #wb-sample-walk button {font-size: var(--text-xs); padding-inline: var(--space-2);}
-    #wb-sample-walk .wb-walk-dismiss button {min-width: 2rem;}
+    #wb-sample-walk .wb-walk-dismiss button { min-width: 2.5rem; }
   }
 }
