@@ -16,7 +16,7 @@ npx tablewalk postgres://localhost/app --schema public --port 4200 --open
 | Command | Does |
 | --- | --- |
 | `tablewalk` | Serves the browser and asks for a connection on the page |
-| `tablewalk <sqlite-file>` or `<postgres-url>` | Serves that database |
+| `tablewalk <target>` | Serves a SQLite, DuckDB or Parquet file/directory, or a `postgres://`, `mysql://`, `mariadb://`, `mssql://` or `clickhouse://` URL |
 | `tablewalk <dump.sql>` or `<file.csv\|dir/>` | Hydrates `.sql` dumps or `.csv` / `.tsv` / `.ndjson` files and folders into a read-only ephemeral SQLite database with inferred types, keys and `<stem>_id` foreign keys |
 | `tablewalk --demo` | Builds a throwaway sample database in the temp directory and opens it |
 | `tablewalk <db> --mcp` | The database's tools for a coding agent, on stdio ([MCP](/docs/mcp/)) |
@@ -31,7 +31,7 @@ A path typed on the command line is relative to the current directory; a path wr
 
 | Option | |
 | --- | --- |
-| `-d, --db <target>` | A SQLite file path, a `postgres://` URL, or a `.sql` / `.csv` / `.tsv` / `.ndjson` file or folder. `DATABASE_URL` is used when nothing else names a connection. |
+| `-d, --db <target>` | A database file (`.db`, `.sqlite`, `.duckdb`, `.parquet`), a URL (`postgres://`, `mysql://`, `mariadb://`, `mssql://`, `clickhouse://`), or a `.sql` / `.csv` / `.tsv` / `.ndjson` file or folder. `DATABASE_URL` is used when nothing else names a connection. |
 | `--schema <name>` | PostgreSQL only; repeatable. All user schemas by default. |
 | `--config <path\|->` | Read connections from this file, a process-substitution FIFO, or `-` for piped vault JSON or `.env` lines on stdin. See [Connections and config](/docs/connections/). |
 | `--no-config` | Ignore any config file. |
@@ -95,7 +95,7 @@ See [Deploying](/docs/deploying/#behind-a-proxy) for when you need these.
 | `--args <json>` | With `--call`, `--query` or `--sql-file`: JSON object of tool arguments. |
 | `--sql-file <path>` | Run or export a `.sql` file (a path on disk or a saved workspace query under `--sql-dir` / `"sqlDir"`), close all connections, and exit. |
 | `--param <key=value>` | With `--sql-file` or `--call`: bind a named `:param` or `{{param}}` placeholder; repeatable. |
-| `--out <path>` | With `--sql-file`, `--query` or `--call export`: write exported data directly to this file (`.csv`, `.ndjson`, `.json`, or `.gz`). |
+| `--out <path>` | With `--sql-file`, `--query` or `--call export`: write exported data directly to this file (`.csv`, `.xlsx`, `.ndjson`, `.json`, or `.gz`). |
 | `--batch [path\|-]` | Run newline-delimited queries, breakdowns or JSON `{"tool","args"}` calls over one session, print NDJSON, close all connections, and exit. |
 | `--all-envs` | With `--query`, `--call` or `--batch`: run a read-only call across every environment of the target database in parallel. |
 | `--format <fmt>` | With `--query`, `--call`, `--batch`, `--check` or `--verify-ddl`: output format (`json`, `ndjson`, `tsv` or `md`). |
@@ -105,10 +105,10 @@ See [Deploying](/docs/deploying/#behind-a-proxy) for when you need these.
 Use `--sql-file`, repeatable `--param key=value`, and `--out` to run or export parameterized `.sql` files directly from scripts, CI or the shell without starting a browser or MCP client:
 
 ```sh
-# Standalone .sql file on disk → CSV (typed coercion for numbers, booleans and null)
+# Standalone .sql file on disk → CSV or native Excel .xlsx (typed coercion for numbers, booleans and null)
 npx tablewalk ./app.db --sql-file ./reports/monthly_orders.sql \
   --param status=paid --param min_total=100 \
-  --out ./exports/orders.csv
+  --out ./exports/orders.xlsx
 
 # Workspace .sql file under --sql-dir (or "sqlDir") → gzipped NDJSON with PII masking
 npx tablewalk ./app.db --sql-dir ./queries --sql-file reports/customers.sql \
@@ -120,7 +120,7 @@ npx tablewalk ./app.db --sql-file ./reports/monthly_orders.sql \
   --param status=paid --format tsv
 ```
 
-`--out` infers the export format (`.csv`, `.ndjson` / `.jsonl`, `.json`) and gzip compression (`.gz`) from the destination filename and creates missing parent directories automatically.
+`--out` infers the export format (`.csv`, `.xlsx`, `.ndjson` / `.jsonl`, `.json`) and gzip compression (`.gz`, except `.xlsx` which is already compressed) from the destination filename and creates missing parent directories automatically.
 
 ## Checking connections and schemas
 

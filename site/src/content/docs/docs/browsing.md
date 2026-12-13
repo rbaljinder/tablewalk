@@ -18,7 +18,7 @@ Click a table in the sidebar, or type its name in the query bar. The grid shows 
 - **▸** at the start of a row expands it in place. Click the row to open its record.
 - **Right-click (or `Shift+Click`) any cell** opens the **Cell Inspector** popover: pretty-printed JSON, UTC and local timestamp conversions, UUID inspection, multiline value copy, and 1-click `=`, `!=` and `is empty` quick cell filters.
 - **Columns**, **Copy…** and **Grid aggregates** sit with the result grid: **Columns** searches and jumps straight to any column in wide tables, **Copy…** copies the visible rows as CSV, TSV, JSON, Markdown, `INSERT` statements or a SQL `IN (…)` list, and a sticky footer beneath the grid summarizes numeric columns (`sum`, `avg`, `min`, `max`).
-- **Export** downloads CSV or JSON for this page or for every matching row, or lets you choose the columns first. **Agent: Copy this position** copies the place you are in for a coding agent.
+- **Export** downloads CSV, native Excel `.xlsx`, or JSON for this page or for every matching row, or lets you choose the columns first. **Agent: Copy this position** copies the place you are in for a coding agent.
 - The pager sets how many rows a page holds.
 
 ![Inspecting a cell in the invoice grid with the Cell Inspector popover, 1-click quick cell filters, and sticky numeric aggregates below](/shots/cell-inspector.webp?v=6)
@@ -55,7 +55,11 @@ Each step is kept on a trail, shown above the record, and **Back** returns along
 - **Join paths** finds the shortest `to-one` and `to-many` routes between any two tables, marks whether each hop is indexed, and generates a `SELECT … JOIN …` statement you can copy or **Open in SQL**.
 - **Environment drift** (when sibling environments exist) compares the active schema against any sibling tier (`staging`, `prod`) and generates directional draft `ALTER TABLE` migration SQL you can copy or **Verify in SQL**.
 
-**Find a value** (`⌘K` or the `···` menu) sweeps text columns — and UUID columns when the input is a UUID — across every readable table, grouped by table with links straight to matching records.
+![Live connection pool health diagnostics in Check the shape showing read pool saturation, waiting checkouts, and write pool utilization](/shots/pool-health.webp?v=1)
+
+**Live `⌘K` record search** and **Find a value** (`⌘K` or the `···` menu) sweep text columns — and UUID columns when the input is a UUID — across every readable table so typing a name, email, or id in `⌘K` surfaces matching records alongside tables, views, and commands.
+
+![Live ⌘K cross-table record search surfacing matching customer rows straight from the command palette](/shots/palette-records.webp?v=1)
 
 ## Addresses
 
@@ -81,7 +85,7 @@ Open the SQL panel (`⌘⇧↵` or the **SQL** button) for raw read-only SQL, wr
 - **Syntax highlighting and schema-aware autocomplete** — dialect-aware SQL highlighting for PostgreSQL and SQLite, plus `Ctrl+Space` / live completions for tables, columns, aliases, CTEs, foreign-key `JOIN … ON` clauses, named `:params`, and dialect functions (quiet inside strings and comments).
 - **Connection-scoped `.sql` workspaces** — open the **Files** drawer to attach a local `.sql` folder on disk (loopback, or via `--sql-dir` / `"sqlDir"` in `tablewalk.json`) or **Import folder…** straight from the browser, organize files in subfolders, edit multiple console and file tabs with `⌘S` save, and browse per-database execution **History**.
 - **Statement-at-caret, multi-statement scripts and inline parameters** — `⌘↵` executes your selection or the statement under the caret; multi-statement files also offer **Run script**, running statements in sequence and stopping on the first error. Any `:param` or `{{param}}` placeholder opens an inline parameter bar remembered per database.
-- **Result exports, aggregates and environment row diff** — copy raw SQL results as CSV, JSON, Markdown, `INSERT`, or `IN (…)`, download `.csv`, inspect automatic numeric `sum / avg / min / max` aggregates below the grid, and toggle **Diff envs** inside **Compare envs** to see added, removed, and changed rows side by side.
+- **Result exports, aggregates and environment row diff** — copy raw SQL results as CSV, JSON, Markdown, `INSERT`, or `IN (…)`, download `.csv` or native Excel `.xlsx`, inspect automatic numeric `sum / avg / min / max` aggregates below the grid, and toggle **Diff envs** inside **Compare envs** to see added, removed, and changed rows side by side.
 
 ## Looks and preferences
 

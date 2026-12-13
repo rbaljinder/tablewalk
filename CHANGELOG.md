@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.2.0
+
+Built on `@mistriwork/engine`, `@mistriwork/kit`, and `@mistriwork/ui` at exact version `1.14.0`.
+
+- **Mistri `1.14.0` Platform Upgrade:**
+  - Updated `@mistriwork/engine`, `@mistriwork/kit`, and `@mistriwork/ui` from `1.7.0` to `1.14.0`, bringing
+    prepared-statement PostgreSQL `rowMode: 'array'` speedups, `O(1)` table lookups, the Workbench floating
+    bulk-action dock, refined grid and theme craft across all looks, and expanded lazy-loaded locale packs.
+- **Multi-Dialect Support (MySQL/MariaDB, DuckDB/Parquet, SQL Server, ClickHouse):**
+  - Added connection routing, CLI target handling, and Connection Dialog driver support for **MySQL** (`mysql://`),
+    **MariaDB** (`mariadb://`), **DuckDB / Parquet** (`duckdb:<path>`, `.duckdb`, `.parquet`, or Parquet directories),
+    **SQL Server / MSSQL** (`mssql://`, `sqlserver://`), and **ClickHouse** (`clickhouse://`, `ch://`,
+    `clickhouse+https://`, zero extra driver over HTTP) alongside built-in SQLite and PostgreSQL.
+  - Optional peer drivers (`mysql2`, `@duckdb/node-api`, `mssql`) are lazy-loaded only when dialed, keeping cold
+    startups and installs lean.
+- **Native `.xlsx` Excel Export Everywhere:**
+  - Enabled zero-dependency OOXML `.xlsx` workbook generation across the Workbench **Export** menu, the SQL
+    Workbench (**↓ .xlsx** button via `POST /api/sql/xlsx`), the CLI (`--sql-file ... --out report.xlsx` /
+    `--query ... --out report.xlsx`), and the MCP `export` tool (`format: "xlsx"`, capped at 50,000 rows).
+- **Live `⌘K` Cross-Table Record Search:**
+  - Wired Tablewalk's MCP `find` sweep into Mistri `1.14.0`'s `registerPaletteRecordSearch` provider so typing any
+    name, email, text value, or UUID in `⌘K` searches live rows across readable tables and jumps straight to the
+    matching record (honoring `"rows": false` and session row limits).
+- **3-Way Field-Level Conflict Merge (`RecordConflictDialog`):**
+  - Registered Mistri `1.14.0`'s lazy-loaded `RecordConflictDialog` slot in the Workbench shell so optimistic
+    concurrency conflicts (`HTTP 409`) open a side-by-side **Keep mine / Take theirs** merge view instead of a flat
+    conflict error.
+- **Workbench Visual Polish:**
+  - Fixed segmented button spacing on the **Bar | Line | Donut** breakdown chart toggle and normalized the
+    **Connection pool** utilization meter in **Check the shape → Index & scan health** so `8 / 8 in use` fills 100%
+    of the track.
+
 ## 1.1.0
 
 Built on `@mistriwork/engine`, `@mistriwork/kit`, and `@mistriwork/ui` at exact version `1.7.0`.

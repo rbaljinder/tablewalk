@@ -99,11 +99,14 @@ async function served(args: string[]): Promise<string[]> {
    Engine 1.7.0 split out `postgresPrepared`, `sqlitePrepared`, `sqliteValues`, `sqliteIntrospect`, `postgresWrites`,
    `postgresMetadata`, `catalogSnapshotCache`, `connectAsync`, `storeMeta`, `scopeRefusal`, `appLocale`, `retry`, and
    `jsonLogs` behind `@mistriwork/engine/host`, raising `--mcp` to 214 and serving to 286 while every forbidden mode
-   module still stays out. */
+   module still stays out.
+   Engine 1.14.0 added built-in multi-dialect adapters (`mysql*`, `duckdb*`, `mssql*`, `clickhouse`, `poolRuntime`,
+   `viewCache`) behind `adapters/connect` plus `server/http/xlsxExport`, raising `--mcp` to 236 and serving to 310
+   while every forbidden mode module still stays out. */
 const HELP_CEILING = 40;
 const VERSION_CEILING = 70;
-const MCP_CEILING = 216;
-const SERVE_CEILING = 289;
+const MCP_CEILING = 238;
+const SERVE_CEILING = 313;
 
 const oneTable = (t: { after(fn: () => void): void }): string => {
   const directory = mkdtempSync(join(tmpdir(), 'tablewalk-startup-db-'));

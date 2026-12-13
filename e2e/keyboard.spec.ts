@@ -118,8 +118,9 @@ test('⌘K opens the palette and Escape closes it', async ({ page }) => {
   await search.fill('inv');
   // Ranked, not filtered alphabetically: what you typed the most of wins.
   await expect(page.getByRole('option').first()).toContainText('invoice');
-  // The lit option is where the keyboard is, so it wears the focus ring, not a tint alone.
-  await expect(page.locator('.palette-item.active')).toHaveCSS('outline-style', 'solid');
+  // The lit option is where the keyboard is, wearing a left inset accent bar (not a tint alone).
+  await expect(page.locator('.palette-item.active')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.palette-item.active')).toHaveCSS('box-shadow', /inset/);
 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('option')).toHaveCount(0);

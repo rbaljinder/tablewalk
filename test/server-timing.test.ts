@@ -250,34 +250,32 @@ test('the process entry carries the instance, memory, gc, loop, cpu and register
   }
 });
 
-test("with MISTRI_SERVER_TIMING_TOKEN set, the process entry goes only to a request that sends the token; the request's own entries go to all", async () => {
+test('with MISTRI_SERVER_TIMING_TOKEN set, the Server-Timing header goes only to requests that send the matching token', async () => {
   setServerTiming(true);
   sampleProcessNow();
   const listener = timedListener((_req: IncomingMessage, res: ServerResponse) => {
     res.end('ok');
   });
-  const ask = async (headers: Record<string, string> = {}) => {
+  const askRaw = async (headers: Record<string, string> = {}) => {
     const server = createServer(listener);
     const base = await serve(server);
     try {
       const response = await fetch(base, { headers });
       await response.text();
-      return metrics(response.headers.get('server-timing'));
+      return response.headers.get('server-timing');
     } finally {
       server.close();
     }
   };
   try {
     setServerTimingToken(undefined);
-    assert.ok((await ask()).has('proc'), "no token set: today's behavior, proc for anyone");
+    assert.ok(metrics(await askRaw()).has('proc'), "no token set: today's behavior, proc for anyone");
     setServerTimingToken('s3cret-token');
-    const anonymous = await ask();
-    assert.ok(!anonymous.has('proc'), 'no header: no proc');
-    assert.ok(anonymous.has('total') && anonymous.has('cpu'), "the request's own entries stay");
-    assert.ok(!(await ask({ 'x-mistri-timing': 'wrong' })).has('proc'), 'a wrong token: no proc');
-    assert.ok(!(await ask({ 'x-mistri-timing': 's3cret-token-longer' })).has('proc'), 'a longer token: no proc');
-    const trusted = await ask({ 'x-mistri-timing': 's3cret-token' });
-    assert.ok(trusted.has('proc') && trusted.has('total'), 'the right token: proc added');
+    assert.equal(await askRaw(), null, 'no header: no Server-Timing emitted');
+    assert.equal(await askRaw({ 'x-mistri-timing': 'wrong' }), null, 'a wrong token: no Server-Timing emitted');
+    assert.equal(await askRaw({ 'x-mistri-timing': 's3cret-token-longer' }), null, 'a longer token: no Server-Timing emitted');
+    const trusted = metrics(await askRaw({ 'x-mistri-timing': 's3cret-token' }));
+    assert.ok(trusted.has('proc') && trusted.has('total') && trusted.has('cpu'), 'the right token: full Server-Timing emitted');
   } finally {
     setServerTimingToken(undefined);
     setServerTiming(false);

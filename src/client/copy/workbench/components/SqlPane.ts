@@ -113,6 +113,8 @@ export const say = defineMessages({
   copyInsert: 'INSERT',
   copyIn: 'IN (…)',
   downloadCsv: '↓ .csv',
+  downloadXlsx: '↓ .xlsx',
+  downloadXlsxFailed: 'Could not export Excel workbook.',
   copiedFormat: 'Copied result as {format}.',
   copyFailed: 'Could not copy to clipboard.',
   aggregateLabel: '{col}: sum {sum} · avg {avg} · min {min} · max {max}',

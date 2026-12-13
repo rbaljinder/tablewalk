@@ -20,7 +20,7 @@ In write mode a record's fields become editors. Changes stay pending ("1 unsaved
 
 ![The "Apply this change?" dialog: an UPDATE on customer 2 that sets a new email, guarded by the old one](/shots/write.webp?v=6)
 
-The `WHERE` names the whole primary key and the value you started from, so a row someone else changed in the meantime is not overwritten. An update that would touch anything other than exactly one row is refused. A write waits up to five seconds (`--lock-timeout`) for a row another transaction holds, and is then refused so you can retry.
+The `WHERE` names the whole primary key and the value you started from, so a row someone else changed in the meantime is not overwritten — when a conflict happens (`HTTP 409`), a 3-way **Keep mine / Take theirs** merge dialog opens field by field so you can resolve each changed column cleanly. An update that would touch anything other than exactly one row is refused. A write waits up to five seconds (`--lock-timeout`) for a row another transaction holds, and is then refused so you can retry.
 
 ## Adding and deleting
 

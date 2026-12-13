@@ -415,5 +415,37 @@ export async function dataWriteRoutes(post: PostContext): Promise<boolean> {
     });
   }
 
+  if (path === '/api/sql/xlsx') {
+    const columns = Array.isArray(body.columns) ? body.columns.map(String) : [];
+    const rawRows = Array.isArray(body.rows) ? body.rows : [];
+    if (!columns.length) {
+      send(res, 400, { error: 'Exporting .xlsx requires at least one column.' });
+      return true;
+    }
+    if (rawRows.length > 50_000) {
+      send(res, 400, { error: 'Excel export is capped at 50,000 rows.' });
+      return true;
+    }
+    const { buildXlsx, XLSX_MIME } = await import('@mistriwork/engine/server/http/xlsxExport.js');
+    const objects = rawRows.map((entry) => {
+      if (Array.isArray(entry)) {
+        return Object.fromEntries(columns.map((c, i) => [c, entry[i] ?? null]));
+      }
+      if (entry && typeof entry === 'object') {
+        const rec = entry as Record<string, unknown>;
+        return Object.fromEntries(columns.map((c) => [c, rec[c] ?? null]));
+      }
+      return {};
+    });
+    const sheetName = typeof body.sheetName === 'string' && body.sheetName.trim() ? body.sheetName.trim() : 'SQL Result';
+    const workbook = buildXlsx({ sheetName, columns, rows: objects });
+    send(res, 200, {
+      base64: workbook.toString('base64'),
+      mime: XLSX_MIME,
+      filename: `${sheetName.replace(/[^a-zA-Z0-9._-]+/g, '_')}.xlsx`,
+    });
+    return true;
+  }
+
   return false;
 }

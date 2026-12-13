@@ -2256,8 +2256,9 @@ function parseCliParams(entries: readonly string[] | undefined): Record<string, 
   return out;
 }
 
-function inferExportOptions(outPath: string): { format: 'csv' | 'ndjson' | 'json'; compress?: 'gzip' } {
+function inferExportOptions(outPath: string): { format: 'csv' | 'ndjson' | 'json' | 'xlsx'; compress?: 'gzip' } {
   const lower = outPath.toLowerCase();
+  if (lower.endsWith('.xlsx')) return { format: 'xlsx' };
   const compress = lower.endsWith('.gz') ? ('gzip' as const) : undefined;
   const stem = compress ? lower.slice(0, -3) : lower;
   if (stem.endsWith('.ndjson') || stem.endsWith('.jsonl')) return { format: 'ndjson', ...(compress ? { compress } : {}) };

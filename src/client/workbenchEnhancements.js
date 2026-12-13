@@ -15,7 +15,9 @@ import { splitQuery } from '@mistriwork/engine/shared/clauses.js';
 import {
   api,
   currentEntry,
+  findTable,
   loadJson,
+  openRecord,
   quote,
   saveJson,
   state,
@@ -27,7 +29,7 @@ import {
 import { canUseDatabaseTools } from '@mistriwork/kit/client/connectionScope.js';
 import { formatNumber } from '@mistriwork/kit/client/locale.js';
 import { menuMode } from '@mistriwork/kit/client/menu.js';
-import { addPaletteSource } from '@mistriwork/kit/client/palette.js';
+import { addPaletteSource, registerPaletteRecordSearch } from '@mistriwork/kit/client/palette.js';
 import { shell } from '@mistriwork/kit/client/shellMode.js';
 import {
   addHostListener,
@@ -348,6 +350,42 @@ export function extractVisibleGridData(tableEl) {
 }
 
 /**
+ * Format MCP `find` matches into Workbench `Cmd+K` record palette items.
+ * @param {Array<{ table?: string; key?: Record<string, unknown>; columns?: string[]; values?: Record<string, unknown> }>} matches
+ * @param {(tableId: string) => string} tableNameOf
+ * @param {(tableId: string, key: Record<string, unknown>, label: string) => unknown} onOpen
+ */
+export function formatPaletteFindMatches(matches, tableNameOf, onOpen) {
+  /** @type {import('@mistriwork/kit/client/palette.js').PaletteItem[]} */
+  const items = [];
+  for (const m of matches) {
+    if (!m || typeof m.table !== 'string' || !m.key || typeof m.key !== 'object') continue;
+    const cols = Array.isArray(m.columns) ? m.columns.filter((c) => typeof c === 'string') : [];
+    const vals = m.values && typeof m.values === 'object' ? m.values : {};
+    const primaryCol = cols[0];
+    const primaryVal = primaryCol && vals[primaryCol] != null ? String(vals[primaryCol]).trim() : '';
+    const keyParts = Object.values(m.key)
+      .filter((v) => v != null)
+      .map((v) => String(v));
+    const tableName = tableNameOf(m.table);
+    const label = primaryVal || (keyParts.length ? `${tableName} #${keyParts.join('/')}` : tableName);
+    const keySuffix = keyParts.length && keyParts.join('/') !== label ? ` · #${keyParts.join('/')}` : '';
+    const detail = primaryCol ? `${tableName}${keySuffix} · ${primaryCol}` : `${tableName}${keySuffix}`;
+    const tableId = m.table;
+    const recordKey = m.key;
+    items.push({
+      kind: 'record',
+      label,
+      search: `${label} ${tableName} ${cols.join(' ')}`,
+      detail,
+      run: () => onOpen(tableId, recordKey, label),
+    });
+    if (items.length >= 12) break;
+  }
+  return items;
+}
+
+/**
  * @param {{
  *   openShapeCheck: (tab?: import('./components/ShapeCheck.js').ShapeTab) => void;
  *   openAgentConsole?: () => void;
@@ -406,6 +444,29 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
         runQueryText(q);
       },
     }));
+  });
+
+  /* Live cross-table record search in Workbench Cmd+K via MCP `find` (Mistri 1.14 registerPaletteRecordSearch). */
+  registerPaletteRecordSearch(async (query, signal) => {
+    if (menuMode() !== 'workbench' || shell().inApp() || !canUseDatabaseTools()) return [];
+    const active = /** @type {any[]} */ (state.connections ?? []).find((c) => c.id === state.activeConnection);
+    if (active?.rows === false) return [];
+    const term = String(query ?? '').trim();
+    if (term.length < 2 || signal.aborted) return [];
+    try {
+      const reply = /** @type {{ isError?: boolean; structuredContent?: { matches?: any[] } } | null} */ (
+        await api('/api/agent/call', { name: 'find', arguments: { value: term } })
+      );
+      if (signal.aborted || !reply || reply.isError) return [];
+      const matches = Array.isArray(reply.structuredContent?.matches) ? reply.structuredContent.matches : [];
+      return formatPaletteFindMatches(
+        matches,
+        (tableId) => findTable(tableId)?.name ?? tableId,
+        (tableId, key, label) => openRecord(tableId, key, label),
+      );
+    } catch {
+      return [];
+    }
   });
 
   /** @type {'all' | 'tables' | 'views'} */

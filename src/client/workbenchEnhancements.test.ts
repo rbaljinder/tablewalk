@@ -43,6 +43,8 @@ vi.mock('@mistriwork/kit/client/core.js', () => ({
   toast: () => {},
   quote: (v: unknown) => `'${String(v)}'`,
   currentEntry: () => null,
+  findTable: (id: string) => ({ id, name: id }),
+  openRecord: () => {},
   viewportBox: () => ({ left: 0, top: 0, bottom: 20, right: 100, width: 100, height: 20 }),
   viewportSize: () => ({ width: 1280, height: 800 }),
   whenConnectionChanges: () => {},
@@ -67,12 +69,14 @@ vi.mock('@mistriwork/kit/client/menu.js', () => ({
 
 vi.mock('@mistriwork/kit/client/palette.js', () => ({
   addPaletteSource: () => {},
+  registerPaletteRecordSearch: () => () => {},
 }));
 
 const {
   appendShowProjection,
   buildQuickCellFilter,
   extractVisibleGridData,
+  formatPaletteFindMatches,
   inspectCellValue,
   recordRecentQueryInStore,
   syncSiblingBrowserStores,
@@ -208,4 +212,35 @@ test('extractVisibleGridData extracts headers, numeric values, and nulls from a 
     [1, 'Ada', 1250.5],
     [2, null, 500],
   ]);
+});
+
+test('formatPaletteFindMatches formats MCP find hits into clickable Cmd+K record items', () => {
+  const opened: Array<[string, Record<string, unknown>, string]> = [];
+  const items = formatPaletteFindMatches(
+    [
+      {
+        table: 'public.customer',
+        key: { id: 4 },
+        columns: ['name', 'email'],
+        values: { name: 'Dry Creek Vineyards', email: 'billing@drycreek.example' },
+      },
+      {
+        table: 'invoice',
+        key: { id: 1004 },
+        columns: [],
+        values: {},
+      },
+    ],
+    (t) => t.replace(/^public\./, ''),
+    (tableId, key, label) => opened.push([tableId, key, label]),
+  );
+  expect(items).toHaveLength(2);
+  expect(items[0]).toMatchObject({
+    kind: 'record',
+    label: 'Dry Creek Vineyards',
+    detail: 'customer · #4 · name',
+  });
+  items[0].run();
+  expect(opened).toEqual([['public.customer', { id: 4 }, 'Dry Creek Vineyards']]);
+  expect(items[1].label).toBe('invoice #1004');
 });
