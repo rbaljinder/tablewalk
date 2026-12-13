@@ -229,6 +229,14 @@ export function PageBuilder({
     }
   };
   const push = (section: Section) => {
+    // A list's title is also its tab token in a shared URL. Reusing a
+    // relationship should give the next list a distinct initial address.
+    if (section.kind === 'list' && section.title) {
+      const titles = new Set(draft.sections.filter((s) => s.kind === 'list').map((s) => s.title ?? s.from));
+      const title = section.title;
+      let number = 2;
+      while (titles.has(section.title)) section.title = title + ' ' + number++;
+    }
     draft.sections.push(section);
     draw();
   };

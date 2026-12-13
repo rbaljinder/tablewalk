@@ -387,6 +387,7 @@ export function formatPaletteFindMatches(matches, tableNameOf, onOpen) {
 
 /**
  * @param {{
+ *   namedBookmark?: boolean;
  *   openShapeCheck: (tab?: import('./components/ShapeCheck.js').ShapeTab) => void;
  *   openAgentConsole?: () => void;
  *   openSql?: (sql?: string) => void;
@@ -394,7 +395,7 @@ export function formatPaletteFindMatches(matches, tableNameOf, onOpen) {
  *   registerQueryObserver?: (fn: (raw: string) => void) => void;
  * }} actions
  */
-export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, runQueryText, registerQueryObserver }) {
+export function initWorkbenchEnhancements({ namedBookmark, openShapeCheck, openAgentConsole, runQueryText, registerQueryObserver }) {
   let filtersCollapsed = Boolean(loadJson(FILTER_COLLAPSED_KEY, false));
   shellBody().classList.toggle('wb-filters-collapsed', filtersCollapsed);
   let bdChartOpen = Boolean(loadJson(BREAKDOWN_CHART_OPEN_KEY, true));
@@ -2214,9 +2215,10 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
       if (composer instanceof HTMLElement && composer.querySelector('.composer-bar') && !pendingComposers.has(composer)) {
         pendingComposers.add(composer);
         const entry = currentEntry();
-        const named = typeof entry?.tab === 'string' && entry.tab.startsWith('view:');
+        const named = namedBookmark || (typeof entry?.tab === 'string' && entry.tab.startsWith('view:'));
+        namedBookmark = false;
         void import('./composerTools.js').then((m) => {
-          if (composer.isConnected) m.attachComposer(composer, named ? entry : undefined);
+          if (composer.isConnected) m.attachComposer(composer, named);
         });
       }
     };

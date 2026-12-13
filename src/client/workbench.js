@@ -220,8 +220,12 @@ function start(boot) {
       $('table-filter').select();
     }
   });
+  // Remember a pasted bookmark before the composer can fall back to an
+  // inline default while the enhancement chunk is still loading.
+  const namedBookmark = /!view:[^/]+$/.test(location.pathname);
   void import('./workbenchEnhancements.js').then((m) =>
     m.initWorkbenchEnhancements({
+      namedBookmark,
       openShapeCheck,
       openAgentConsole,
       openSql,

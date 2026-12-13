@@ -28,7 +28,7 @@ function edit(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
   Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(field, value);
   field.dispatchEvent(new Event('input', { bubbles: true }));
 }
-export function attachComposer(root: HTMLElement, initialBookmark?: object) {
+export function attachComposer(root: HTMLElement, initialBookmark = false) {
   const actions = root.querySelector<HTMLElement>('.composer-bar-actions');
   const input = root.querySelector<HTMLInputElement>('.composer-name');
   const toggle = actions?.querySelector<HTMLButtonElement>('button[aria-pressed]');
@@ -49,7 +49,12 @@ export function attachComposer(root: HTMLElement, initialBookmark?: object) {
     strip.append(button);
     return button;
   };
-  add(say('library'), () => void openLibrary());
+  add(say('library'), () => {
+    if (root.classList.contains('tw-view-missing')) {
+      actions.querySelector<HTMLButtonElement>('.composer-close')?.click();
+    }
+    void openLibrary();
+  });
   const share = add(say('share'), () => void run('share'));
   const browse = add(say('browse'), () => void run('browse'));
   actions.closest('.composer-bar')!.after(strip);
@@ -95,7 +100,7 @@ export function attachComposer(root: HTMLElement, initialBookmark?: object) {
     // On an unknown bookmark the kit changes the entry to a fresh inline
     // preview. Keep the recovery notice until a real selection or navigation.
     const selected = root.querySelector('.composer-saved-item.active');
-    if (selected || initialBookmark !== currentEntry()) initialBookmark = undefined;
+    if (selected) initialBookmark = false;
     const missing = Boolean((id || initialBookmark) && root.querySelector('.composer-preview .result-head') && !selected);
     if (!missing && restoring && root.querySelector('.composer-preview table')) void restore();
     const personal = id && personalViews(connection).views.some((v) => v.id === id);

@@ -70,7 +70,9 @@ test('copy a filtered list into metrics and save a breakdown and timeline', asyn
   await builder.getByLabel('Badge').selectOption('status');
   await builder.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(builder).toHaveCount(0);
+  await expect(page.locator('.page-title')).toHaveText('Invoice review');
   await page.reload();
+  await expect(page.locator('.page-title')).toHaveText('Invoice review');
   await expect(page.locator('.page-body')).toContainText('627.95');
   await page.getByRole('button', { name: 'Layout', exact: true }).click();
   await expect(builder.locator('.pb-metric')).toHaveCount(2);
