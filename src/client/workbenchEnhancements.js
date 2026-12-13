@@ -395,7 +395,7 @@ export function formatPaletteFindMatches(matches, tableNameOf, onOpen) {
  * }} actions
  */
 export function initWorkbenchEnhancements({ namedBookmark, openShapeCheck, openAgentConsole, runQueryText, registerQueryObserver }) {
-  let filtersCollapsed = Boolean(loadJson(FILTER_COLLAPSED_KEY, false));
+  let filtersCollapsed = Boolean(loadJson(FILTER_COLLAPSED_KEY, viewportSize().width <= 640));
   shellBody().classList.toggle('wb-filters-collapsed', filtersCollapsed);
   let bdChartOpen = Boolean(loadJson(BREAKDOWN_CHART_OPEN_KEY, true));
   /** @type {{ signature: string; kind: 'bar' | 'line' | 'donut' | null; measure: string | null }} */
@@ -1775,7 +1775,17 @@ export function initWorkbenchEnhancements({ namedBookmark, openShapeCheck, openA
       }
 
       const { columns, rows } = extractVisibleGridData(gridTable);
-      const aggs = rows.length >= 2 ? gridTools.computeColumnAggregates(columns, rows).slice(0, 4) : [];
+      const fields = activeTableId ? findTable(activeTableId)?.columns : undefined;
+      const aggs =
+        rows.length >= 2
+          ? gridTools
+              .computeColumnAggregates(columns, rows)
+              .filter(({ column }) => {
+                const field = fields?.find((c) => c.name === column);
+                return !field?.primaryKey && !field?.references;
+              })
+              .slice(0, 4)
+          : [];
       const existingAgg = shellById('wb-grid-agg-footer');
       if (aggs.length > 0 && gridContainer) {
         const sig = `${activeTableId ?? ''}:${rows.length}:${aggs.map((a) => `${a.column}=${a.sum}`).join('|')}`;

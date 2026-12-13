@@ -176,6 +176,7 @@ export async function newPage(tableId, { onSaved } = {}) {
     label: say('common.name'),
     value: `${table.name}`,
     placeholder: say('pageNamePlaceholder'),
+    confirmLabel: say('continue'),
   });
   if (!name || owner !== sessionIdentity() || connection !== state.activeConnection) return;
   await openBuilder(

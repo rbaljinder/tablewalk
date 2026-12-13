@@ -1,5 +1,9 @@
 import { defineMessages } from '@mistriwork/kit/client/messages.js';
 export const say = defineMessages({
+  invoiceExample: 'status = issued and total > 500',
+  customerExample: 'credit_limit > 500',
+  filterPlaceholder: 'Filter these rows',
+  filterHint: 'Use a field from this table or follow a reference with a dot.',
   library: 'Views and pages',
   config: 'View configuration',
   browse: 'Browse results',

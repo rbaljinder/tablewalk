@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+- Close Browse results with Escape or Close and keep the current view draft and keyboard focus. Filter suggestions now respect the starting table.
+- Phone layouts put result values before actions, start with quick filters collapsed, and open page previews at mobile width. Numeric summaries skip primary keys and references.
+- Continue from a new page name to the editor, then Save the finished page. The browser demo links directly to invoice 1897, and the Views and Pages guide now uses the full sample database.
+
 ## 1.3.0
 
 - **Views and pages** brings personal views, configured views and saved pages together in the Workbench. Browse a view’s records and open related pages using declared keys.

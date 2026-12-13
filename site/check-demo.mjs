@@ -27,6 +27,15 @@ test('the guided walk follows live demo rows through a customer, invoice and pro
   assert.ok(query(lines(1765)).rows.some(([sku]) => sku !== 'SKU-1030'));
 });
 
+test('the Views and Pages walkthrough agrees with the shipped sample', () => {
+  const where = "status = 'issued' AND total > 500";
+  assert.deepEqual(sql(`SELECT count(*) FROM invoice WHERE ${where}`).rows, [[225]]);
+  assert.deepEqual(sql('SELECT count(*) FROM invoice WHERE customer_id = 1').rows, [[6]]);
+  const matches = query('invoice show id, total where customer_id = 1 and status = issued and total > 500 sort total desc');
+  assert.deepEqual(matches.rows, [[1897, 29812], [1001, 627.95]]);
+  assert.deepEqual(sql(`SELECT sum(total) FROM invoice WHERE customer_id = 1 AND ${where}`).rows, [[30439.95]]);
+});
+
 test('the chart and editable SQL agree with the product tour', () => {
   const countries = query('invoice sum total as billed, count by customer_id.country_code.name as country sort billed desc');
   assert.deepEqual(countries.rows[0], ['India', 792637, 72]);

@@ -25,5 +25,6 @@ export const say = defineMessages({
   close: 'Close',
   noViews: 'No matching views.',
   noPages: 'No matching pages.',
+  rowAction: '{label}, row {number}',
   rowHint: 'Open the record or follow a relationship. Back returns to the view.',
 });

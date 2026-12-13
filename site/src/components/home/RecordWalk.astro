@@ -13,7 +13,8 @@ import { Icon } from '@astrojs/starlight/components';
       <li><button data-example="1">Invoice</button></li>
       <li><button data-example="2">Product</button></li>
     </ol>
-    <p class="hint" aria-live="polite">Which other Harbour Freight invoice includes SKU-1030? Select the blue 1897 link to start.</p>
+    <p class="hint" aria-live="polite">Which other Harbour Freight invoice includes SKU-1030?</p>
+    <button data-start-invoice hidden>Open invoice 1897 →</button>
     <a class="read" href="/docs/getting-started/#start-the-demo">Run the full demo locally <Icon name="right-arrow" /></a>
   </div>
   <div class="dock" data-pagefind-ignore>
@@ -111,7 +112,15 @@ import { Icon } from '@astrojs/starlight/components';
   li button::before { content: ''; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; border: 1.5px solid currentColor; margin-right: .45rem; }
   li [aria-current]::before { background: #ed5a26; border-color: #ed5a26; box-shadow: 0 0 0 3px #ef5d2426; }
   li:not(:last-child)::after { content: ''; width: clamp(.5rem, 2vw, 2rem); border-top: 1px dashed var(--sl-color-gray-4); margin-inline: .6rem; }
-  .walk .hint { font-size: .95rem; min-height: 3.3em; }
+  .walk .hint { font-size: .95rem; margin-bottom: .4rem; scroll-margin-top: calc(var(--sl-nav-height) + .5rem); }
+  .walk [data-start-invoice] {
+    display: block;
+    font-size: .95rem;
+    font-weight: 600;
+    padding-block: .6rem;
+    color: var(--sl-color-text-accent);
+  }
+  .walk [data-start-invoice][hidden] { display: none; }
   .explorer {
     background: var(--tw-surface);
     border-radius: .875rem;
@@ -211,7 +220,6 @@ import { Icon } from '@astrojs/starlight/components';
   }
   @media (max-width: 62rem) {
     .walk { grid-template-columns: 1fr; }
-    .walk .hint { min-height: auto; }
   }
   @media (max-width: 42rem) {
     .explorer { font-size: .8rem; }

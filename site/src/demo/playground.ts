@@ -82,6 +82,7 @@ function run(entry: Entry, remember = true, convert = false) {
   hint.textContent = entry.step === undefined
     ? 'Try “invoice count by status” in Tablewalk, or switch to SQL to edit the generated statement.'
     : hints[entry.step];
+  button('start-invoice').hidden = entry.step !== 0 || entry.record !== undefined;
   button('back').disabled = !history.length;
   button('prev').disabled = button('next').disabled = true;
   challenge.hidden = true;
@@ -178,7 +179,7 @@ function displayChallenge(data: Result) {
   challenge.hidden = other === undefined && !(dialog.open && text);
   solved.hidden = other === undefined;
   prompt.hidden = !solved.hidden;
-  prompt.textContent = text;
+  prompt.textContent = step === 0 ? text + ' Select invoice 1897 to start.' : text;
   if (other !== undefined) {
     answer.textContent = 'Found it! Invoice ' + other + ' also includes SKU-1030.';
     button('followup').textContent = 'What else was on invoice ' + other + '? →';
@@ -302,6 +303,10 @@ button('next').onclick = () => pageBy(1);
 tables.onchange = () => {
   if (tables.value) explore(tables.value);
   tables.value = '';
+};
+button('start-invoice').onclick = () => {
+  explore(examples[1], 1);
+  if (matchMedia('(max-width: 62rem)').matches) hint.scrollIntoView({ block: 'start' });
 };
 steps.forEach((step, i) => step.onclick = () => explore(examples[i], i));
 for (const toggle of modes) toggle.onclick = () => {

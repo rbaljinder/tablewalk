@@ -20,9 +20,11 @@ A view keeps one row per record of its starting table. Add fields from a parent,
 1. Choose `invoice` in **Views and pages** and click **Compose view**.
 2. Add `customer` under **Related tables**. Select the customer’s `name` and the invoice’s `id`, `total`, and `invoice_date`.
 3. Enter `status = issued and total > 500` in **where**. Click the **total** heading to sort the largest amounts first. **SQL** shows the generated statement.
-4. Choose **Browse results**. **Open record** goes to the invoice. **Open page** shows its page, and **customer page** follows the customer reference. Use Back to return to the composer.
+4. Choose **Browse results**. **Open record** goes to the invoice. **Open page** shows its page, and **customer page** follows the customer reference. Use Back to return after opening a record. To close just the results, press **Escape**.
 
-![Invoice view showing customer names, three matching invoices, and Browse results](/shots/view-composer.webp)
+In the [local demo](/docs/getting-started/#start-the-demo), 225 invoices match across all customers. The **Rows** setting limits how many appear in the preview. With the largest totals first, look for invoice **1897** and choose **customer page** to open Harbour Freight.
+
+![Invoice view showing 50 of 225 matches, including Harbour Freight’s invoice 1897](/shots/view-composer.webp?v=2)
 
 Browsing runs the view with the keys needed for navigation. A customer name can occur more than once. Tablewalk follows the declared relationship and only offers a target when it can identify the whole key. A missing customer leaves the invoice in the result.
 
@@ -65,9 +67,11 @@ Start with **Open suggested page** for `customer`, choose a customer, and click 
 4. Add **+ Breakdown** for invoices and group by `status`. Add **+ Timeline** for invoices, using `invoice_date` for the date, `id` for the text, and `status` for the badge.
 5. Choose **Preview** to check the page at desktop and phone widths. **Save** makes it available to other browsers on this server. **Copy as JSON** gives you a definition for version control.
 
-![Harbour Freight customer review with two invoices, one matching invoice worth $627.95, a breakdown by status and an invoice timeline](/shots/customer-review.webp)
+![Harbour Freight customer review showing six invoices, two matches totaling $30,439.95, a status breakdown and a timeline](/shots/customer-review.webp?v=2)
 
-In this sample, Harbour Freight has two invoices. Only one matches the filter, so the amount is $627.95. Selecting a different customer runs the same sections for that customer.
+In the demo, Harbour Freight has **six invoices**. Two are issued and over $500, for a total of **$30,439.95**. Select the matching count to see invoices **1897** and **1001**. Invoice **1765** from the [repeat purchase](/docs/getting-started/#find-a-repeat-purchase) appears in the timeline but is already paid.
+
+Choose another customer to see the same sections for their account.
 
 ### When two people edit a page
 

@@ -1,4 +1,16 @@
 @layer theme {
+  @media (max-width: 640px) {
+    .tour-card {
+      box-sizing: border-box;
+      max-width: calc(100% - var(--space-6));
+    }
+    .tour-actions { flex-wrap: wrap; }
+    body:not(.app-mode) .panel > .record-heading > span:first-child {
+      flex-basis: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
   #wb-library {text-align:left;justify-content:flex-start;font-size:var(--text-sm);margin:var(--space-2) var(--space-3);flex:none;}
   /* ---------- single-line inline filter chip bar (Workbench table room) ---------- */
 
