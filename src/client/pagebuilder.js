@@ -118,6 +118,7 @@ export async function openBuilder(page, { onSaved, onDeleted, recoveryId, record
     createElement(surfaceOf('pageBuilder'), {
       draft,
       derived,
+      isNew: !!recoveryId,
       original: page,
       destination: say('thisServer', { label: state.schema?.label ?? connection ?? say('defaultConnection') }),
       relations,

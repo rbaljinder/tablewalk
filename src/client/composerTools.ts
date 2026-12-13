@@ -3,6 +3,8 @@
  * mutable store. Keep the Workbench's integration with the rendered Text
  * control here. Never infer a query or a record key from formatted cells.
  */
+import { INVOICE_VIEW } from '../shared/demo.js';
+import { isSampleConnection } from './sampleWalk.js';
 import { currentEntry, go, state, tableView, toast } from '@mistriwork/kit/client/core.js';
 import { confirmFor, promptFor } from '@mistriwork/kit/client/prompt.js';
 import { sessionIdentity, subscribeSessionIdentity } from '@mistriwork/kit/client/sessionIdentity.js';
@@ -115,7 +117,15 @@ export function attachComposer(root: HTMLElement, initialBookmark = false) {
       loadedId = id;
       original = readOriginal(id);
     }
-    const label = missing ? say('missing') : !id ? say('unsaved') : original ? say('localOnly') : say('fromConfig');
+    const label = missing
+      ? say('missing')
+      : !id
+        ? say('unsaved')
+        : original
+          ? say('localOnly')
+          : id === INVOICE_VIEW && isSampleConnection()
+            ? say('example')
+            : say('fromConfig');
     if (scope.textContent !== label) scope.textContent = label;
     root.classList.toggle('tw-view-missing', missing);
     // Keep the opener focusable while a modal owns focus. The busy guard in

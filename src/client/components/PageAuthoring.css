@@ -54,3 +54,53 @@
   max-height: 20vh;
   overflow: auto;
 }
+/* The Workbench density zoom also scales vh. Use the shell height so
+   both the name and the save controls stay inside the visible window. */
+.pb[data-slot="dialog-content"][data-kind="modal"] {
+  box-sizing: border-box;
+  top: 0;
+  max-height: calc(var(--shell-vh, 100dvh) - 2 * var(--space-4));
+}
+.pb .pb-head,
+.pb .pb-name-row,
+.pb-layout-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.pb .pb-base { margin-inline-end: auto; }
+.pb .pb-head .pb-close { margin-inline-start: 0; }
+.pb-layout-controls {
+  order: 6;
+  flex: 1 0 100%;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+.pb-layout-controls :is(.pb-cols, .pb-width) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.pb .pb-layout-toggle[aria-pressed="true"] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.pb .pb-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  padding: var(--space-3);
+  background: var(--ground);
+}
+.pb .pb-foot .pb-status { margin-inline-end: auto; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .pb[data-slot="dialog-content"] { padding: var(--space-3); gap: var(--space-2); }
+  .pb .pb-head .pb-base { display: none; }
+  .pb .pb-title { margin-inline-end: auto; }
+  .pb .pb-head .pb-close { min-width: 2.5rem; min-height: 2.5rem; }
+  .pb .pb-foot { gap: var(--space-1); }
+  .pb .pb-status { flex-basis: 100%; }
+  .pb .pb-name-row .pb-input { flex-basis: 70%; }
+  .pb .pb-head button, .pb .pb-foot button { font-size: var(--text-xs); padding-inline: var(--space-2); }
+}

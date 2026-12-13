@@ -155,6 +155,13 @@ worse than a key.
 
 ### Views and pages
 
+With `npx tablewalk --demo`, choose **Open invoice 1897** and follow
+**SKU-1030** to find a repeat purchase. **Explore examples** opens two
+working examples. **Large issued invoices** compares records across
+customers. **Customer review** shows one account and its invoice history.
+Use **Save as…** for a personal view or **Copy layout** to build a page
+from the example.
+
 Open **Views and pages** from the sidebar or command palette. Start with
 `invoice`, add the customer's name and filter on `status = issued and total > 500`.
 **Browse results** opens a matching invoice or follows its customer key to a
@@ -173,7 +180,8 @@ was built from.
 On an invoice list, **Count matching rows** and **Sum matching rows** copy
 the filter into independent metrics. Format the sum as money, group all
 invoices by status with **+ Breakdown**, and use **+ Timeline** for their
-history. Preview the page before saving it to the server. If another editor
+history. Open **Layout options** to change widths, columns, spacing or tabs.
+Preview the page before saving it to the server. If another editor
 has saved a change, review their version or save your draft as a copy.
 
 Related lists sit in a tab strip rather than stacked down the page, and only

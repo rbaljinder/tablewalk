@@ -176,6 +176,7 @@ test('page contract: every section survives editing, export, save and reload', a
   await page.reload();
   await page.getByRole('button', { name: 'Layout', exact: true }).click();
   await expect(timeline.getByRole('textbox', { name: 'Section title' })).toHaveValue('Recent activity');
+  await builder.getByRole('button', { name: 'Layout options' }).click();
   await expect(builder.getByRole('checkbox', { name: 'Lists as tabs' })).not.toBeChecked();
   await builder.getByRole('button', { name: 'Cancel', exact: true }).click();
 });
@@ -348,6 +349,7 @@ test('runtime UX: Escape closes each builder picker before the draft', async ({ 
   await fields.click();
   await expect(fields).toHaveAttribute('aria-expanded', 'true');
   // A listbox's button is named by its label, then the value it shows.
+  await builder.getByRole('button', { name: 'Layout options' }).click();
   const width = builder.getByRole('button', { name: /^Width / }).first();
   await width.click();
   await expect(width).toHaveAttribute('aria-expanded', 'true');
@@ -915,6 +917,7 @@ test('a page can put its lists back in a stack', async ({ page }) => {
     .click();
   /* The toggle is the way out of tabs, which are the default — so it is
      checked when the dialog opens, and unchecking it is the whole feature. */
+  await builder.getByRole('button', { name: 'Layout options' }).click();
   const toggle = builder.getByRole('checkbox', { name: 'Lists as tabs' });
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
@@ -965,6 +968,7 @@ test('fields are arranged by dragging, and the page lays them out that way', asy
   await expect(rows.first()).toContainText('name');
 
   // Two columns, so the arrangement has columns to be an arrangement of.
+  await builder.getByRole('button', { name: 'Layout options' }).click();
   await builder.getByRole('button', { name: 'Field columns' }).first().click();
   await page.getByRole('option', { name: '2 col' }).click();
   await builder.getByRole('button', { name: 'Save' }).click();
@@ -1086,6 +1090,7 @@ test('a section can be offset, and the page leaves the space', async ({ page }) 
   // Half width, pushed to the right half: width, then a half of empty space
   // on the left.
   const fieldsRow = builder.locator('.pb-section').first();
+  await builder.getByRole('button', { name: 'Layout options' }).click();
   await fieldsRow.getByRole('button', { name: 'Width' }).click();
   await page.getByRole('option', { name: 'half' }).click();
   await fieldsRow.getByText('Spacing', { exact: true }).click();

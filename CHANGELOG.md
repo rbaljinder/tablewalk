@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- Follow a repeat purchase from invoice 1897 through a live, editable query in the sample Workbench. Dismiss the walkthrough to explore on your own.
+- Open **Large issued invoices** and **Customer review** in **Views and pages**. Save a personal view in the browser or copy the page layout to the server. Examples appear only on generated sample connections.
+- Edit content first in the page builder. **Layout options** reveals column, width, region, spacing and tab settings. Preview sits beside Save, and only saved pages offer Delete.
+
 ## 1.3.1
 
 - Close Browse results with Escape or Close and keep the current view draft and keyboard focus. Filter suggestions now respect the starting table.

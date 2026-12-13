@@ -18,6 +18,7 @@ export const say = defineMessages({
   saved: 'Saved “{name}” in this browser.',
   invalid: 'Wait for a valid preview before saving or browsing.',
   localOnly: 'Personal view · This browser only',
+  example: 'Example view · Save a copy in this browser',
   fromConfig: 'From config · Save as a personal copy',
   unsaved: 'New view · Save in this browser',
   share: 'Copy definition',

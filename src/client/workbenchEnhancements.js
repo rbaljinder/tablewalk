@@ -11,6 +11,7 @@
  *
  * Loaded dynamically from `workbench.js` so zero bytes land in the cold first-paint JS/CSS budget.
  */
+import { sampleWalk } from './sampleWalk.js';
 import { splitQuery } from '@mistriwork/engine/shared/clauses.js';
 import {
   api,
@@ -452,6 +453,7 @@ export function initWorkbenchEnhancements({ namedBookmark, openShapeCheck, openA
   });
 
   const library = () => void import('./components/ViewLibrary.js').then((m) => m.openLibrary());
+  const syncSampleWalk = sampleWalk(library);
   addPaletteSource('places', () =>
     shell().inApp() || !state.activeConnection
       ? []
@@ -2044,6 +2046,7 @@ export function initWorkbenchEnhancements({ namedBookmark, openShapeCheck, openA
     }
 
     /* 4. Schema landing polish: de-duplicate ER title, fix runner-up chip captions, add diagnostic chips */
+    syncSampleWalk();
     const landingStartsHead = shellQuery('.landing-starts-head');
     if (landingStartsHead && !landingStartsHead.querySelector('[data-wb-landing-tools]')) {
       const wrap = document.createElement('span');

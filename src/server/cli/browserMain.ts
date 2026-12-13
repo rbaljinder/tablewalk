@@ -456,6 +456,7 @@ export const main: Main = async () => {
   /* `--demo`: a throwaway database, built on the fly, so a fresh install has something to walk. Written into the
      OS temp directory, small and deterministic, and rebuilt each run so it never drifts from the schema this
      version knows. A real target named beside it wins, said rather than silently. */
+  let generatedSample = false;
   if (opts.demo) {
     if (opts.target) {
       console.log(`tablewalk: ignoring --demo because a database was named (${redact(opts.target)}).`);
@@ -465,6 +466,7 @@ export const main: Main = async () => {
       makeDemoDatabase(file);
       seedDemoDatabase(file, { scale: 150 });
       opts.target = file;
+      generatedSample = true;
       // Serving a demo without opening it would be handing someone a URL and hoping they paste it.
       if (!printing) opts.open = true;
       console.log('tablewalk: built a demo database — 11 tables to walk. Nothing of yours is touched.');
@@ -524,11 +526,12 @@ export const main: Main = async () => {
   if (opts.target) {
     // Read-only, as everywhere: writes are a config's "writable": true.
     const added = registry.add({
-      name: importedLabel ?? (opts.demo ? 'demo' : redact(opts.target)),
+      name: importedLabel ?? (generatedSample ? 'demo' : redact(opts.target)),
       url: opts.target,
       schemas: opts.schemas,
       source: 'argument',
     });
+    if (generatedSample) (await import('../demo.js')).markSample(added);
     registry.setActive(added.id);
   }
 

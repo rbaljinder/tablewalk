@@ -96,6 +96,7 @@ test('section region is editable and survives reorder and save without nesting s
   const props = draw(draft);
   /* A listbox's button is named by its label and then the value it shows (label in name),
      so the label is matched at the start rather than as the whole name. */
+  await user.click(screen.getByRole('button', { name: 'Layout options' }));
   await user.click(screen.getAllByRole('button', { name: /^Section region\b/ })[0]);
   await user.click(screen.getByRole('option', { name: 'Aside' }));
   expect(draft.sections[0].region).toBe('aside');
@@ -238,6 +239,7 @@ test('a derived page has no Delete and is a new page; an empty page will not sav
   await user.click(screen.getByRole('button', { name: 'Save' }));
   expect(props.onSave).not.toHaveBeenCalled();
   expect(toasts).toEqual(['A page needs at least one section.']);
+  await user.click(screen.getByRole('button', { name: 'Layout options' }));
   await user.click(screen.getByRole('checkbox', { name: 'Lists as tabs' }));
   expect(draft.listTabs).toBe(false);
 });
@@ -452,6 +454,7 @@ test('list sizing is authored independently of section width and defaults to fit
     base: 'customer',
     sections: [{ kind: 'list', from: 'invoice', path: 'customer_id', width: 'half' }],
   });
+  await user.click(screen.getByRole('button', { name: 'Layout options' }));
   await user.click(screen.getByRole('button', { name: /^Table sizing\b/ }));
   await user.click(screen.getByRole('option', { name: 'Scroll columns' }));
   await user.click(screen.getByRole('button', { name: 'Save' }));

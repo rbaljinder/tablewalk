@@ -9,6 +9,8 @@ import type { DatabaseSchema } from '@mistriwork/engine/shared/schema.js';
 import type { PageDef } from '@mistriwork/engine/shared/page.js';
 import type { CompiledColumn, ViewDef } from '@mistriwork/engine/shared/view.js';
 import { viewToTextWithSchema } from '@mistriwork/engine/shared/viewtext.js';
+import { INVOICE_VIEW, CUSTOMER_REVIEW } from '../../shared/demo.js';
+import { isSampleConnection } from '../sampleWalk.js';
 import { personalViews } from '../viewLibrary.js';
 import { drillPlan, targetKey } from '../viewTargets.js';
 import { say } from '../copy/workbench/components/ViewLibrary.js';
@@ -95,10 +97,15 @@ function Library({ connection, schema, onDone }: Props) {
       live = false;
     };
   }, []);
+  const sample = isSampleConnection();
+  const exampleView = sample && config.find((v) => v.id === INVOICE_VIEW && !v.error);
+  const examplePage = sample && pages.find((p) => p.id === CUSTOMER_REVIEW && !p.error);
   const views: SourceView[] = [...local.views, ...config]
-    .filter(matches)
+    .filter((v) => v !== exampleView && matches(v))
     .sort((a, b) => Number(local.pinned.includes(b.id)) - Number(local.pinned.includes(a.id)));
-  const filtered = pages.filter(matches);
+  const filtered = pages.filter((p) => p !== examplePage && matches(p));
+  const showView = exampleView && matches(exampleView);
+  const showPage = examplePage && matches(examplePage);
   const open = (pageId: string, table: string) =>
     onDone(() => {
       const entry = currentEntry();
@@ -106,6 +113,27 @@ function Library({ connection, schema, onDone }: Props) {
     });
   return (
     <Frame title={say('library')} onDone={onDone}>
+      {(showView || showPage) && (
+        <section className="tw-examples" aria-label={say('examples')}>
+          {showView && (
+            <button className="ghost tw-place" onClick={() => onDone(() => go(tableView('invoice', 'invoice', 'view:' + INVOICE_VIEW)))}>
+              <small>{say('exampleView')}</small>
+              <strong>{exampleView.name}</strong>
+              <span>{say('viewHint')}</span>
+            </button>
+          )}
+          {showPage && (
+            <button
+              className="ghost tw-place"
+              onClick={() => onDone(() => go(pageView(CUSTOMER_REVIEW, 'customer', { id: 1 }, say('sampleAccount'))))}
+            >
+              <small>{say('examplePage')}</small>
+              <strong>{examplePage.name}</strong>
+              <span>{say('pageHint')}</span>
+            </button>
+          )}
+        </section>
+      )}
       <div className="tw-start">
         <label>
           {say('base')}
@@ -139,46 +167,48 @@ function Library({ connection, schema, onDone }: Props) {
         onChange={(e) => setFilter(e.target.value)}
       />
       {error && <p role="alert">{error}</p>}
-      <div className="tw-shelves">
-        <section>
-          <h3>
-            {say('views')} · {views.length}
-          </h3>
-          {!views.length && !loading && <p>{filter ? say('noViews') : say('empty')}</p>}
-          {views.map((view) => (
-            <button
-              key={view.id}
-              className="ghost tw-place"
-              disabled={!!view.error || !schema.tables.some((t) => t.id === view.base)}
-              title={view.error}
-              onClick={() => onDone(() => go(tableView(view.base, view.base, 'view:' + view.id)))}
-            >
-              <strong>
-                {local.pinned.includes(view.id) ? '★ ' : ''}
-                {view.name}
-              </strong>
-              <span>
-                {view.base} · {view.source === 'config' ? say('config') : say('personal')}
-              </span>
-              {view.error && <span>{view.error}</span>}
-            </button>
-          ))}
-        </section>
-        <section>
-          <h3>
-            {say('pages')} · {filtered.length}
-          </h3>
-          {!filtered.length && !loading && <p>{filter ? say('noPages') : say('emptyPages')}</p>}
-          {filtered.map((page) => (
-            <button className="ghost tw-place" key={page.id} onClick={() => open(page.id, page.base)}>
-              <strong>{page.name}</strong>
-              <span>
-                {page.base} · {page.source === 'saved' ? say('shared') : say('config')}
-              </span>
-            </button>
-          ))}
-        </section>
-      </div>
+      {(!(showView || showPage) || views.length > 0 || filtered.length > 0) && (
+        <div className="tw-shelves">
+          <section>
+            <h3>
+              {say('views')} · {views.length}
+            </h3>
+            {!views.length && !loading && <p>{filter ? say('noViews') : say('empty')}</p>}
+            {views.map((view) => (
+              <button
+                key={view.id}
+                className="ghost tw-place"
+                disabled={!!view.error || !schema.tables.some((t) => t.id === view.base)}
+                title={view.error}
+                onClick={() => onDone(() => go(tableView(view.base, view.base, 'view:' + view.id)))}
+              >
+                <strong>
+                  {local.pinned.includes(view.id) ? '★ ' : ''}
+                  {view.name}
+                </strong>
+                <span>
+                  {view.base} · {view.source === 'config' ? say('config') : say('personal')}
+                </span>
+                {view.error && <span>{view.error}</span>}
+              </button>
+            ))}
+          </section>
+          <section>
+            <h3>
+              {say('pages')} · {filtered.length}
+            </h3>
+            {!filtered.length && !loading && <p>{filter ? say('noPages') : say('emptyPages')}</p>}
+            {filtered.map((page) => (
+              <button className="ghost tw-place" key={page.id} onClick={() => open(page.id, page.base)}>
+                <strong>{page.name}</strong>
+                <span>
+                  {page.base} · {page.source === 'saved' ? say('shared') : say('config')}
+                </span>
+              </button>
+            ))}
+          </section>
+        </div>
+      )}
     </Frame>
   );
 }

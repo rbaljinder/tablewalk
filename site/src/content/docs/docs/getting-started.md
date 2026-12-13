@@ -19,6 +19,8 @@ npx tablewalk --demo
 
 tablewalk builds a temporary SQLite database and opens it in your browser. If the tab doesn’t open, use the address printed in the terminal, usually `http://localhost:4111`. The server listens on your machine only by default.
 
+After the welcome tour, choose **Open invoice 1897** to [find a repeat purchase](#find-a-repeat-purchase). Choose **Explore examples** to open a [working view or page](/docs/pages/#try-the-examples). You can dismiss the walkthrough and explore any table.
+
 ## Find a customer
 
 If the welcome tour appears, finish or dismiss it first. Click the query bar at the top of the page, paste this query, and press **Enter**.
@@ -51,7 +53,9 @@ Use **Back** to retrace your steps.
 
 Try the [browser challenge](/#demo). Start with Harbour Freight’s invoice **1897** and follow **SKU-1030**. Which other invoice includes that product?
 
-To check your answer in the local demo, paste this query into the query bar. The customer filter keeps purchases by other customers out of the results.
+In the local demo, choose **Open invoice 1897**, then **Follow SKU-1030**. The Workbench runs the query below. Open the other row and follow its `invoice_id` to check the payment status.
+
+You can also paste this query into the query bar. The customer filter keeps purchases by other customers out of the results.
 
 ```text
 invoice_line invoice_id.customer_id = 1 and sku = "SKU-1030" show invoice_id, line_no, quantity sort invoice_id, line_no
