@@ -20,9 +20,12 @@ function decode(value: unknown, base: string): PageDraft | undefined {
     ...draft,
     name: 'Recovery',
     sections: draft.sections.length
-      ? draft.sections.map((section) =>
-          section.kind === 'metric' && section.fn !== 'count' && !section.column ? { ...section, column: '__pending__' } : section,
-        )
+      ? draft.sections.map((section) => {
+          if (section.kind === 'timeline')
+            return { ...section, streams: section.streams.map((stream) => ({ ...stream, at: stream.at || '__pending__' })) };
+          if (section.kind === 'metric' && section.fn !== 'count' && !section.column) return { ...section, column: '__pending__' };
+          return section;
+        })
       : [{ kind: 'fields' }],
   });
   return draft;

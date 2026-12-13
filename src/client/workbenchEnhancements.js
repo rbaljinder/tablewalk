@@ -446,6 +446,13 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     }));
   });
 
+  const library = () => void import('./components/ViewLibrary.js').then((m) => m.openLibrary());
+  addPaletteSource('places', () =>
+    shell().inApp() || !state.activeConnection
+      ? []
+      : [{ kind: 'page', label: say('openLibrary'), detail: say('libraryHint'), search: say('libraryHint'), run: library }],
+  );
+
   /* Live cross-table record search in Workbench Cmd+K via MCP `find` (Mistri 1.14 registerPaletteRecordSearch). */
   registerPaletteRecordSearch(async (query, signal) => {
     if (menuMode() !== 'workbench' || shell().inApp() || !canUseDatabaseTools()) return [];
@@ -507,9 +514,21 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
     const filterInput = shellById('table-filter');
     if (!sidebar || !filterInput || shell().inApp()) {
       shellById('wb-sidebar-meta')?.remove();
+      shellById('wb-library')?.remove();
       return;
     }
     const tables = /** @type {Array<{ id: string; isView?: boolean }>} */ (state.schema?.tables ?? []);
+    const list = shellById('table-list');
+    if (list && tables.length && !shellById('wb-library')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.id = 'wb-library';
+      button.className = 'ghost';
+      button.textContent = say('openLibrary');
+      button.addEventListener('click', library);
+      list.insertAdjacentElement('beforebegin', button);
+    }
+    if (!tables.length) shellById('wb-library')?.remove();
     const viewCount = tables.filter((t) => Boolean(t.isView)).length;
     const tableCount = tables.length - viewCount;
     const activeConn = /** @type {Array<{ id: string; focused?: boolean }>} */ (state.connections ?? []).find(
@@ -2189,7 +2208,23 @@ export function initWorkbenchEnhancements({ openShapeCheck, openAgentConsole, ru
   }
   const portal = portalRoot() ?? shellBody();
   if (portal) {
-    new MutationObserver(() => enhanceColumnMenus()).observe(portal, { childList: true, subtree: true });
+    const pendingComposers = new WeakSet();
+    const enhanceComposer = () => {
+      const composer = portal.querySelector('.composer');
+      if (composer instanceof HTMLElement && composer.querySelector('.composer-bar') && !pendingComposers.has(composer)) {
+        pendingComposers.add(composer);
+        const entry = currentEntry();
+        const named = typeof entry?.tab === 'string' && entry.tab.startsWith('view:');
+        void import('./composerTools.js').then((m) => {
+          if (composer.isConnected) m.attachComposer(composer, named ? entry : undefined);
+        });
+      }
+    };
+    new MutationObserver(() => {
+      enhanceColumnMenus();
+      enhanceComposer();
+    }).observe(portal, { childList: true, subtree: true });
+    enhanceComposer();
   }
   const tableList = shellById('table-list');
   if (tableList) {

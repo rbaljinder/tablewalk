@@ -1,0 +1,56 @@
+.pb .pb-add,
+.pb .pb-section {
+  flex-wrap: wrap;
+}
+.pb-section > .pb-source {
+  order: 5;
+}
+.pb-source,
+.pb-stale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2);
+  background: var(--ground);
+  font-size: var(--text-xs);
+  flex: 1 0 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border-radius: var(--radius);
+}
+.pb-source span {
+  color: var(--ink-subtle);
+  overflow-wrap: anywhere;
+}
+.pb-source label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.pb-source label:has(input) {
+  flex: 1 1 14rem;
+}
+.pb-source select,
+.pb-source input {
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--text-sm);
+}
+.pb-source select {
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--line);
+  padding: var(--space-1);
+  border-radius: var(--radius);
+}
+.pb-stale {
+  flex: none;
+}
+.pb-stale pre {
+  flex-basis: 100%;
+  max-height: 20vh;
+  overflow: auto;
+}

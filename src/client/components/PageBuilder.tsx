@@ -32,6 +32,8 @@ import { formatDateTime } from '@mistriwork/kit/client/locale.js';
 import { say } from '../copy/workbench/components/PageBuilder.js';
 import { addHostListener, removeHostListener } from '@mistriwork/kit/client/shellHost.js';
 
+import './PageAuthoring.css';
+
 const PagePreview = lazy(() => import('./PagePreview.js').then((module) => ({ default: module.PagePreview })));
 
 export type { PageDraft } from './pageDraft.js';
@@ -69,6 +71,7 @@ export interface PageBuilderProps {
   previewContext?: PagePreviewContext;
   onClose: () => void;
   onSave: (draft: PageDraft) => Promise<void>;
+  onReview?: () => Promise<PageDraft | null>;
   onDelete: (page: PageDraft) => Promise<void>;
 }
 
@@ -97,6 +100,7 @@ export function PageBuilder({
   previewContext,
   onClose,
   onSave,
+  onReview,
   onDelete,
 }: PageBuilderProps) {
   const panel = useRef<HTMLDivElement>(null);
@@ -109,6 +113,8 @@ export function PageBuilder({
   const [discard, setDiscard] = useState(false);
   const [pending, setPending] = useState<'save' | 'delete' | null>(null);
   const [error, setError] = useState('');
+  const [conflict, setConflict] = useState(false);
+  const [latest, setLatest] = useState<string>('');
   const errorBox = useRef<HTMLParagraphElement>(null);
   const inFlight = useRef(false);
   const [sectionKey] = useState(() => {
@@ -176,7 +182,7 @@ export function PageBuilder({
     if (error) errorBox.current?.focus();
   }, [error]);
 
-  const persist = async (operation: 'save' | 'delete') => {
+  const persist = async (operation: 'save' | 'delete', copy = false) => {
     if (inFlight.current) return;
     if (operation === 'save' && !draft.sections.length) {
       toast(say('aPageNeedsAtLeast'), 'error');
@@ -186,9 +192,16 @@ export function PageBuilder({
     setPending(operation);
     setError('');
     try {
-      if (operation === 'save') await onSave(checkedDraft(draft));
-      else await onDelete(original);
+      if (operation === 'save') {
+        const next = checkedDraft(draft);
+        if (copy) {
+          next.id = 'saved:' + draft.base + ':' + (crypto.randomUUID?.() ?? Date.now());
+          next.name = say('copyName', { name: draft.name });
+        }
+        await onSave(next);
+      } else await onDelete(original);
     } catch (err) {
+      if (err && typeof err === 'object' && 'code' in err && err.code === 'page_changed') setConflict(true);
       setError(
         say(operation === 'save' ? 'pageSaveNotConfirmed' : 'pageDeletionNotConfirmed', {
           reason: err instanceof Error ? err.message : String(err),
@@ -316,13 +329,40 @@ export function PageBuilder({
       <div className="pb-add" inert={pending !== null || recoveryChoice}>
         <span className="pb-label">{say('common.add')}</span>
         <AddFields draft={draft} push={push} />
-        <AddRelation label={say('count')} kind="metric" draft={draft} relations={relations} references={references} push={push} />
-        <AddRelation label={say('list')} kind="list" draft={draft} relations={relations} references={references} push={push} />
+        <AddRelation label={say('count')} kind="metric" relations={relations} references={references} push={push} />
+        <AddRelation label={say('list')} kind="list" relations={relations} references={references} push={push} />
+        <AddRelation label={say('breakdown')} kind="breakdown" relations={relations} references={references} push={push} />
+        <AddRelation label={say('timeline')} kind="timeline" relations={relations} references={references} push={push} />
       </div>
       {error && (
         <p ref={errorBox} className="pb-error" role="alert" tabIndex={-1}>
           {error}
         </p>
+      )}
+      {conflict && (
+        <div className="pb-stale">
+          {onReview && (
+            <button
+              type="button"
+              className="ghost"
+              disabled={!!pending}
+              onClick={async () => {
+                try {
+                  const page = await onReview();
+                  setLatest(page ? asConfig(page) : say('deletedElsewhere'));
+                } catch (err) {
+                  setError(String(err));
+                }
+              }}
+            >
+              {say('reviewLatest')}
+            </button>
+          )}
+          <button type="button" disabled={!!pending} onClick={() => void persist('save', true)}>
+            {say('saveCopy')}
+          </button>
+          {latest && <pre tabIndex={0}>{latest}</pre>}
+        </div>
       )}
       {localStatus && localStatus !== 'empty' && (
         <p
@@ -525,14 +565,12 @@ const DISTANCE = [say('pointsStraight'), say('oneReferenceAway'), say('twoRefere
 function AddRelation({
   label,
   kind,
-  draft,
   relations,
   references,
   push,
 }: {
   label: string;
-  kind: 'metric' | 'list';
-  draft: PageDraft;
+  kind: 'metric' | 'list' | 'timeline' | 'breakdown';
   relations: Relation[];
   references: Reference[];
   push: (s: Section) => void;
@@ -545,30 +583,35 @@ function AddRelation({
         <p className="note">{say('nothingPointsAtThisTable')}</p>
       </Picker>
     );
-  /* What is already on the page, of this kind, is not on offer. */
-  const used = new Set(
-    draft.sections
-      .filter((s) => s.kind === 'metric' || s.kind === 'list')
-      .filter((s) => s.kind === kind)
-      .map((s) => `${s.of ?? ''}|${s.from}|${s.path}`),
-  );
-  const available = relations.filter((r) => !used.has(`|${r.from}|${r.path}`));
-  const farther = references
-    .map((ref) => ({ ...ref, relations: ref.relations.filter((r) => !used.has(`${ref.of}|${r.from}|${r.path}`)) }))
-    .filter((ref) => ref.relations.length);
-  if (!available.length && !farther.length) {
-    return (
-      <Picker label={label}>
-        <p className="note">{kind === 'list' ? say('everyRelationshipIsAlready') : say('everyRelationshipIsAlreadyCounted')}</p>
-      </Picker>
-    );
-  }
+  // A relationship can power several independent lists or measures.
+  const available = relations;
+  const farther = references.filter((ref) => ref.relations.length);
   const byHops = [...new Set(available.map((r) => r.hops))].sort((a, b) => a - b);
   const total = available.length + farther.reduce((n, ref) => n + ref.relations.length, 0);
   const q = needle.trim().toLowerCase();
   const hit = (text: string) => !q || text.toLowerCase().includes(q);
   const add = (relation: Relation, ref?: Reference) => {
     const title = ref ? say('of', { label: relation.label, targetName: ref.targetName }) : relation.label;
+    const source = { from: relation.from, path: relation.path, ...(ref ? { of: ref.of } : {}) };
+    const columns = (findTable(relation.from) as TableMeta | undefined)?.columns ?? [];
+    if (kind === 'timeline') {
+      const date = columns.find((c) => /date|time/i.test(c.type) || /(_on|_at|_date)$/.test(c.name));
+      const text =
+        columns.find((c) => /^(title|name|subject|description)$/.test(c.name)) ?? columns.find((c) => c.primaryKey) ?? columns[0];
+      push({
+        kind,
+        title: say('defaultTimeline', { title }),
+        streams: [{ ...source, at: date?.name ?? '', text: text?.name ?? '' }],
+        width: 'half',
+        limit: 10,
+      });
+      return;
+    }
+    if (kind === 'breakdown') {
+      const by = columns.find((c) => /^(status|type|category|state)$/.test(c.name)) ?? columns.find((c) => !c.primaryKey) ?? columns[0];
+      push({ kind, title: say('defaultBreakdown', { title }), ...source, by: by?.name ?? '', width: 'half', limit: 8 });
+      return;
+    }
     push(
       kind === 'metric'
         ? { kind: 'metric', fn: 'count', from: relation.from, path: relation.path, ...(ref ? { of: ref.of } : {}), title, width: 'third' }
@@ -696,7 +739,10 @@ function SectionRow({
     });
   };
   const isFields = section.kind === 'fields';
-  const relation = section.kind === 'metric' || section.kind === 'list' ? relationBehind(section, relations, references) : null;
+  const relation =
+    section.kind === 'metric' || section.kind === 'list' || section.kind === 'breakdown'
+      ? relationBehind(section, relations, references)
+      : null;
   const fieldsPrefix = isFields ? (sharedPrefix(section.paths) as string) : '';
   const fieldsTable = isFields
     ? ((fieldsPrefix ? tableAtPrefix(draft.base, fieldsPrefix) : findTable(draft.base)) as TableMeta | undefined)
@@ -712,7 +758,7 @@ function SectionRow({
       ? say('allCount', { count: all.length })
       : 'default';
   const listTable = section.kind === 'list' ? (findTable(section.from ?? '') as TableMeta | undefined) : null;
-  const numeric = section.kind === 'metric' ? (relation?.columns ?? []) : [];
+  const numeric = section.kind === 'metric' || section.kind === 'list' ? (relation?.columns ?? []) : [];
   const holds = isFields
     ? say('tableFields', {
         table:
@@ -1035,6 +1081,18 @@ function SectionRow({
           ×
         </button>
       </div>
+      {(section.kind === 'list' || section.kind === 'metric' || section.kind === 'breakdown' || section.kind === 'timeline') && (
+        <SectionData
+          section={section}
+          draw={draw}
+          numeric={numeric}
+          insert={(metric) =>
+            editSections(() => {
+              draft.sections.splice(index + 1, 0, metric);
+            })
+          }
+        />
+      )}
     </div>
   );
   if ((section.kind !== 'fields' && section.kind !== 'list') || open !== index) return rowNode;
@@ -1129,6 +1187,125 @@ function ColumnsPanel({ section, relation, draw }: { section: PageList; relation
           </label>
         ))}
       </div>
+    </div>
+  );
+}
+
+function SectionData({
+  section,
+  draw,
+  numeric,
+  insert,
+}: {
+  section: Extract<Section, { kind: 'list' | 'metric' | 'breakdown' | 'timeline' }>;
+  draw: () => void;
+  numeric: string[];
+  insert: (s: PageMetric) => void;
+}) {
+  const filter = (target: { filter?: string }) => (
+    <label>
+      {say('filterRows')}
+      <input
+        type="text"
+        className="pb-input"
+        value={target.filter ?? ''}
+        onChange={(event) => {
+          target.filter = event.target.value || undefined;
+          draw();
+        }}
+      />
+    </label>
+  );
+  const pick = (label: string, from: string, value: string | undefined, set: (value: string) => void, optional = false) => {
+    const fields = (findTable(from) as TableMeta | undefined)?.columns.map((c) => c.name) ?? [];
+    // Retain configured dotted paths when offering simple column choices.
+    if (value && !fields.includes(value)) fields.unshift(value);
+    return (
+      <label>
+        {label}
+        <select
+          value={value ?? ''}
+          onChange={(event) => {
+            set(event.target.value);
+            draw();
+          }}
+        >
+          {(optional || !value) && <option value="">{optional ? say('optional') : say('unconfigured')}</option>}
+          {fields.map((f) => (
+            <option value={f} key={f}>
+              {f}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  };
+  if (section.kind === 'timeline')
+    return (
+      <>
+        {section.streams.map((stream, i) => (
+          <div key={i} className="pb-source">
+            <span>{say('streamSource', { table: stream.from })}</span>
+            {pick(say('eventDate'), stream.from, stream.at, (v) => (stream.at = v))}
+            {pick(say('eventText'), stream.from, stream.text, (v) => (stream.text = v))}
+            {pick(say('eventBadge'), stream.from, stream.badge, (v) => (stream.badge = v || undefined), true)}
+            {filter(stream)}
+          </div>
+        ))}
+      </>
+    );
+  const measure = (fn: 'count' | 'sum') => {
+    const { from, path, of, filter } = section;
+    insert({
+      kind: 'metric',
+      from,
+      path,
+      of,
+      filter,
+      fn,
+      width: 'third',
+      title: say(fn === 'sum' ? 'sumTitle' : 'countTitle', { title: section.title || from }),
+      ...(fn === 'sum' ? { column: numeric.find((c) => /^(total|amount|value|price)$/i.test(c)) ?? numeric[0] } : {}),
+    });
+  };
+  return (
+    <div className="pb-source">
+      <span>
+        {section.from} · {section.path}
+      </span>
+      {section.kind === 'breakdown' && pick(say('groupBy'), section.from, section.by, (v) => (section.by = v))}
+      {filter(section)}
+      {section.kind === 'list' ? (
+        <>
+          <button type="button" className="ghost" title={say('measureHint')} onClick={() => measure('count')}>
+            {say('addMeasure')}
+          </button>
+          {numeric.length > 0 && (
+            <button type="button" className="ghost" title={say('measureHint')} onClick={() => measure('sum')}>
+              {say('sumMatching')}
+            </button>
+          )}
+        </>
+      ) : (
+        <label>
+          {say('format')}
+          <select
+            value={section.format ?? ''}
+            onChange={(event) => {
+              section.format = (event.target.value || undefined) as PageMetric['format'];
+              draw();
+            }}
+          >
+            <option value="">{say('automatic')}</option>
+            <option value="number">{say('number')}</option>
+            <option value="money">{say('money')}</option>
+            <option value="percent">{say('percent')}</option>
+            {section.format && !['number', 'money', 'percent'].includes(section.format) && (
+              <option value={section.format}>{section.format}</option>
+            )}
+          </select>
+        </label>
+      )}
     </div>
   );
 }
