@@ -3,7 +3,7 @@ title: Getting started
 description: Try tablewalk with a sample database, follow a customer to an invoice, then open your own database or export.
 ---
 
-Start with the sample database to see how tablewalk connects records. You’ll need **Node.js 24.22.1 or newer** for the command line. The [desktop app](/docs/desktop/) includes its own runtime.
+[Try the sample database in your browser](/#demo) with no setup. You can follow linked rows, edit a Tablewalk query or switch to SQL. For the full app, start the demo locally. You’ll need **Node.js 24.22.1 or newer** for the command line. The [desktop app](/docs/desktop/) includes its own runtime.
 
 ## Start the demo
 

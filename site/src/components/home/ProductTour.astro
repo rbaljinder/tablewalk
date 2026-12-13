@@ -61,6 +61,12 @@ const views = [
             <h3>{view.title}</h3>
             <p>{view.text}</p>
             {view.example && <CopyCode text={view.example} label={`Copy ${view.tab} example`} />}
+            {view.example && ['Queries', 'Records', 'Charts', 'SQL'].includes(view.tab) && (
+              <a class="read try" href="#demo" data-sample={view.example.replace(':status', "'paid'")}
+                data-language={view.tab === 'SQL' ? 'sql' : 'tablewalk'}>
+                {view.tab === 'SQL' ? 'Run for paid invoices' : 'Run in demo'} <Icon name="right-arrow" />
+              </a>
+            )}
             <a class="read" href={view.link}>{view.action} <Icon name="right-arrow" /></a>
           </div>
         </div>
@@ -72,6 +78,7 @@ const views = [
 <style>
   .feature { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
   .feature :global(.command) { margin-top: 1.5rem; }
+  .try { margin-right: 1.35rem; }
   .shot {
     padding: clamp(.75rem, 2vw, 1.8rem);
     border-radius: .8rem;

@@ -3,7 +3,7 @@ title: Query language
 description: The one-line language in tablewalk's query bar. A table, then conditions, paths through foreign keys, counts and dates, compiled to one bounded SQL statement.
 ---
 
-Start with a table name, add a filter, then choose how to sort the results. Try this in the query bar of the [demo database](/docs/getting-started/#start-the-demo).
+Start with a table name, add a filter, then choose how to sort the results. Try this in the [browser demo](/#demo) or [start the full app locally](/docs/getting-started/#start-the-demo).
 
 ```text
 invoice total >= 500 sort total desc

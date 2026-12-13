@@ -1,30 +1,18 @@
 ---
 import { Icon } from '@astrojs/starlight/components';
-import CopyCode from './CopyCode.astro';
-// Only this customer's rows from the seeded --demo SQLite database are included.
-// The docs build stays independent of the app and its database drivers.
-import invoices from './invoices.json';
-
-const customerQuery = 'invoice customer_id = 1 sort id';
-const money = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const lines = invoices.flatMap(({ id, items }) => items.map(item => ({ ...item, invoice: id })));
-const products = new Map(lines.map(item => [item.sku, item.name]));
-const steps = [
-  ['Customer', 'Try invoice 1897, then follow SKU-1030. Can you find the other invoice for that product?'],
-  ['Invoice', 'Pick a product code to find every line where this customer bought that product.'],
-  ['Product', 'Follow an invoice number back to the purchase, or return to the customer.'],
-];
 ---
 
-<section class="split walk" id="demo" aria-labelledby="walk-title">
+<section class="split walk" id={Astro.props.id} aria-labelledby="walk-title">
   <div>
-    <p class="eyebrow">Interactive demo</p>
+    <p class="eyebrow">Live SQLite demo</p>
     <h2 id="walk-title">What did Harbour Freight buy?</h2>
-    <p>Every invoice points to a customer. Tablewalk follows those links in reverse, so you can start with a customer and see all their invoices.</p>
-    <ol aria-label="Your path">
-      {steps.map(([title], index) => <li aria-current={index === 0 ? 'step' : undefined}>{title}</li>)}
+    <p>Follow the blue links or edit the query yourself. SQLite runs entirely in your browser with a sample database. No install or account required.</p>
+    <ol aria-label="Example queries">
+      <li><button data-example="0" aria-current="step">Customer</button></li>
+      <li><button data-example="1">Invoice</button></li>
+      <li><button data-example="2">Product</button></li>
     </ol>
-    <p class="hint" aria-live="polite">{steps[0][1]}</p>
+    <p class="hint" aria-live="polite">Open invoice 1897, then follow SKU-1030. Which other invoice includes that product?</p>
     <a class="read" href="/docs/getting-started/#start-the-demo">Run the full demo locally <Icon name="right-arrow" /></a>
   </div>
   <div class="explorer" data-pagefind-ignore>
@@ -33,116 +21,47 @@ const steps = [
         <ellipse cx="12" cy="5" rx="8" ry="3.5"/><path d="M4 5v14a8 3.5 0 0 0 16 0V5M4 12a8 3.5 0 0 0 16 0"/>
       </svg>
       demo.sqlite <span>Read only</span>
-      <button type="button" data-back hidden>← Back</button>
-      <button type="button" data-reset hidden>Start over</button>
+      <button data-back disabled>← Back</button>
+      <button data-reset>Reset</button>
     </div>
-    <div class="sheet" data-panel="customer" data-query={customerQuery} data-step="0" data-hint={steps[0][1]}>
-      <div class="label">customer <b>/</b> 1</div>
-      <h3 tabindex="-1">Harbour Freight</h3>
-      <div class="summary">{invoices.length} related invoices <span>via customer_id</span></div>
-      <table>
-        <thead><tr><th>ID</th><th>Invoice date</th><th>Status</th><th>Total</th></tr></thead>
-        <tbody>
-          {invoices.map(({ id, date, status, total }) => (
-            <tr>
-              <td><a href="/docs/getting-started/#open-an-invoice" data-open={id} aria-label={`Open invoice ${id}`}>{id} <Icon name="right-arrow" /></a></td>
-              <td>{date}</td><td><span class:list={['status',status]}>{status}</span></td>
-              <td>{money.format(total)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div class="editor">
+      <div class="tools">
+        <div class="modes" role="group" aria-label="Query language">
+          <button data-mode="tablewalk" aria-pressed="true">Tablewalk</button>
+          <button data-mode="sql" aria-pressed="false" title="Edit the generated SQL">SQL</button>
+        </div>
+        <select aria-label="Browse a table or view" disabled>
+          <option value="">Browse tables</option>
+        </select>
+      </div>
+      <textarea rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Demo query" maxlength="8000">invoice customer_id.name = "Harbour Freight" show id, invoice_date, status, total sort id</textarea>
+      <div class="actions">
+        <a href="/docs/query/">Query guide <Icon name="right-arrow" /></a>
+        <span>Ctrl / ⌘ + Enter</span>
+        <button data-run aria-keyshortcuts="Control+Enter Meta+Enter"><svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M2 1L11 6L2 11Z"/></svg> Run</button>
+      </div>
     </div>
-    {invoices.map(({ id, date, total, items }) => (
-      <div class="sheet" hidden data-panel={id} data-query={`invoice_line invoice_id = ${id} sort line_no`} data-step="1" data-hint={steps[1][1]}>
-        <div class="label"><button data-open="customer">Harbour Freight</button> <b>/</b> invoice</div>
-        <h3 tabindex="-1">Invoice {id}</h3>
-        <div class="summary">{date} <span>Total {money.format(total)}</span></div>
-        <table>
-          <thead><tr><th>SKU</th><th>Product</th><th>Qty</th></tr></thead>
-          <tbody>
-            {items.map(({ sku, name, quantity }) => (
-              <tr>
-                <td><button data-open={sku}>{sku} <Icon name="right-arrow" /></button></td>
-                <td>{name}</td><td>{quantity}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    ))}
-    {Array.from(products, ([sku, name]) => (
-      <div class="sheet" hidden data-panel={sku} data-query={`invoice_line invoice_id.customer_id = 1 and sku = "${sku}" sort invoice_id, line_no`} data-step="2" data-hint={steps[2][1]}>
-        <div class="label"><button data-open="customer">Harbour Freight</button> <b>/</b> product</div>
-        <h3 tabindex="-1">{name}</h3>
-        <div class="summary">{sku} <span>All purchases by this customer</span></div>
-        <table>
-          <thead><tr><th>Invoice</th><th>Line</th><th>Shipped</th><th>Qty</th></tr></thead>
-          <tbody>
-            {lines.filter(item => item.sku === sku).map(({ invoice, line, shipped, quantity }) => (
-              <tr>
-                <td><button data-open={invoice}>{invoice} <Icon name="right-arrow" /></button></td>
-                <td>{line}</td><td>{shipped ?? '—'}</td><td>{quantity}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    ))}
+    <div class="results" role="region" aria-label="Query results" tabindex="0">
+      <noscript>Enable JavaScript for the in-browser demo or run the full demo locally.</noscript>
+    </div>
     <div class="foot">
-      <a href="/docs/query/">Try this query in the local demo <Icon name="right-arrow" /></a>
-      <CopyCode text={customerQuery} label="Copy the current demo query" />
+      <span role="status">Loading SQLite…</span>
+      <button data-prev disabled aria-label="Previous page">← Prev</button>
+      <button data-next disabled aria-label="Next page">Next →</button>
     </div>
   </div>
 </section>
 
 <script>
-  const walk = document.querySelector<HTMLElement>('#demo')!;
-  const panels = new Map(Array.from(walk.querySelectorAll<HTMLElement>('[data-panel]'), panel => [panel.dataset.panel!, panel]));
-  const back = walk.querySelector<HTMLButtonElement>('[data-back]')!;
-  const reset = walk.querySelector<HTMLButtonElement>('[data-reset]')!;
-  const trail = ['customer'];
-
-  function display() {
-    const id = trail.at(-1)!;
-    const panel = panels.get(id)!;
-    for (const [key, sheet] of panels) sheet.hidden = key !== id;
-    walk.querySelectorAll('li').forEach((step, index) => {
-      if (index === Number(panel.dataset.step)) step.setAttribute('aria-current', 'step');
-      else step.removeAttribute('aria-current');
-    });
-    walk.querySelector('.hint')!.textContent = panel.dataset.hint!;
-    walk.querySelector('.foot [role=status]')!.textContent = '';
-    walk.querySelector('.foot code')!.textContent = panel.dataset.query!;
-    reset.hidden = back.hidden = trail.length === 1;
-    panel.querySelector('h3')!.focus({ preventScroll: true });
-    // Keep the new record visible when the visitor opened the last row on a phone.
-    const explorer = walk.querySelector('.explorer')!;
-    if (explorer.getBoundingClientRect().top < 80) explorer.scrollIntoView({ block: 'start' });
-  }
-
-  walk.addEventListener('click', event => {
-    if (!(event.target instanceof Element)) return;
-    const target = event.target.closest<HTMLElement>('[data-open]')?.dataset.open;
-    if (target && panels.has(target)) {
-      event.preventDefault();
-      if (target === 'customer') trail.length = 1;
-      else trail.push(target);
-    } else if (event.target === back && trail.length > 1) trail.pop();
-    else if (event.target === reset) trail.length = 1;
-    else return;
-    display();
-  });
+  import '../../demo/playground';
 </script>
 
 <style>
-  .walk { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
-  ol, li, .bar, .summary, .foot { display: flex; align-items: center; }
-  ol { list-style: none; padding: 0; margin: 1.85rem 0 .75rem; font-size: .84rem; font-weight: 600; }
-  li { color: var(--sl-color-gray-3); }
-  li::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; border: 1.5px solid currentColor; margin-right: .45rem; }
-  li[aria-current] { color: var(--sl-color-white); }
-  li[aria-current]::before { background: #ed5a26; border-color: #ed5a26; box-shadow: 0 0 0 3px #ef5d2426; }
+  .walk { grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr); }
+  ol, li, .bar, .tools, .actions, .modes, .foot, [data-run], .actions a { display: flex; align-items: center; }
+  ol { list-style: none; padding: 0; margin: 1.85rem 0 .75rem; font-size: .84rem; }
+  li button::before { content: ''; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; border: 1.5px solid currentColor; margin-right: .45rem; }
+  li [aria-current]::before { background: #ed5a26; border-color: #ed5a26; box-shadow: 0 0 0 3px #ef5d2426; }
   li:not(:last-child)::after { content: ''; width: clamp(.5rem, 2vw, 2rem); border-top: 1px dashed var(--sl-color-gray-4); margin-inline: .6rem; }
   .walk .hint { font-size: .95rem; min-height: 3.3em; }
   .explorer {
@@ -154,64 +73,52 @@ const steps = [
     flex-direction: column;
     min-height: 34rem;
     color: var(--sl-color-gray-1);
-    font-size: .9rem;
+    font-size: .88rem;
     overflow: hidden;
   }
-  .bar, .foot { padding: .75rem 1.4rem; font-size: .8rem; background: var(--sl-color-gray-7); gap: .55rem; }
+  .bar, .foot, .tools, .actions { font-size: .8rem; gap: .6rem; }
+  .bar, .foot { padding: .75rem 1.25rem; background: var(--sl-color-gray-7); }
   .bar { border-bottom: 1px solid var(--sl-color-hairline); font-weight: 580; }
   .bar span { border: 1px solid var(--sl-color-hairline); font-weight: 450; font-size: .72rem; padding-inline: .45rem; border-radius: .3rem; }
   .bar svg { color: var(--sl-color-accent); }
-  .bar [data-back] { margin-left: auto; }
-  .bar [data-reset] { margin-left: .6rem; }
-  .foot { display: block; margin-top: auto; border-top: 1px solid var(--sl-color-hairline); }
-  .foot a { display: inline-flex; align-items: center; gap: .4rem; color: var(--sl-color-gray-2); font-weight: 520; text-decoration: none; }
-  .foot a:hover { color: var(--sl-color-text-accent); }
-  .foot :global(.command) { padding: 0; border: none; background: transparent; min-height: 2.25rem; font-size: .825rem; }
-  .foot :global(.command button) { padding: .6rem; }
-  .foot :global(code) { color: var(--sl-color-text-accent); }
-  button, a[data-open] { cursor: pointer; border: 0; padding: 0; font: inherit; color: var(--sl-color-text-accent); background: none; font-weight: 570; text-decoration: none; }
-  button:hover, a[data-open]:hover { text-decoration: underline; text-underline-offset: .2em; }
-  .label { font: .825rem var(--sl-font-mono); color: var(--sl-color-gray-3); }
-  .label b { padding-inline: .25rem; color: var(--sl-color-gray-4); }
-  .sheet { padding: 1.35rem 1.4rem .75rem; }
-  h3 { font-size: 1.45rem; font-weight: 620; letter-spacing: -.035em; margin: .5rem 0 .4rem; color: var(--sl-color-white); }
-  h3:focus { outline: none; }
-  .summary { gap: .8rem; font-size: .82rem; flex-wrap: wrap; }
-  .summary span { color: var(--sl-color-gray-3); }
-  table { width: 100%; table-layout: auto; margin-top: 1.1rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .sheet :is(th,td) { text-align: left; padding: .55rem .65rem; line-height: 1.55; border-bottom: 1px solid var(--sl-color-hairline); }
-  .sheet :is(th,td):last-child { text-align: right; }
-  .sheet th { color: var(--sl-color-gray-3); font-size: .8rem; font-weight: 500; background: var(--sl-color-gray-7); }
-  .sheet tr:last-child td { border-bottom: 0; }
-  td:first-child { font-family: var(--sl-font-mono); white-space: nowrap; }
-  td:first-child :is(a, button) { display: flex; align-items: center; gap: .5rem; }
-  td:first-child :global(svg) { width: 1em; }
-  tbody tr { position: relative; }
-  td:first-child :is(a,button)::after { content: ''; position: absolute; inset: 0; }
-  tbody tr:hover, tbody tr:focus-within { background: var(--sl-color-accent-low); }
-  .status { font-size: .79rem; font-weight: 520; }
-  .status::before { content: ''; display: inline-block; margin-right: .4rem; border-radius: 100%; background: #e89226; width: .42rem; height: .42rem; }
-  .paid::before { background: #169669; }
+  .actions a, .foot span { margin-inline-end: auto; }
+  .bar [data-back], .tools select { margin-inline: auto 0; }
+  .foot { margin-top: auto; border-top: 1px solid var(--sl-color-hairline); color: var(--sl-color-gray-2); }
+  .walk :global(button), .actions a { cursor: pointer; border: 0; padding: 0; font: inherit; color: var(--sl-color-text-accent); background: none; font-weight: 570; text-decoration: none; gap: .35rem; }
+  .walk :global(button:enabled:hover), .actions a:hover { text-decoration: underline; text-underline-offset: .2em; }
+  .walk li [aria-current] { color: var(--sl-color-white); }
+  .walk button:disabled { color: var(--sl-color-gray-3); opacity: .68; cursor: default; }
+  .editor { padding: 1rem 1.25rem; }
+  .modes { background: var(--sl-color-gray-7); padding: 3px; border-radius: .5rem; gap: .15rem; }
+  .modes button { color: var(--sl-color-gray-2); padding: .23rem .6rem; border-radius: .35rem; }
+  .modes [aria-pressed="true"] { color: var(--sl-color-text-accent); background: var(--tw-surface); box-shadow: 0 1px 4px #17294720; }
+  select { font: inherit; color: var(--sl-color-gray-2); background: var(--tw-surface); border: 1px solid var(--sl-color-gray-5); border-radius: .4rem; padding: .32rem; min-width: 0; max-width: 10rem; }
+  textarea { display: block; width: 100%; resize: vertical; min-height: 4.5rem; max-height: 20rem; margin: .7rem 0; padding: .65rem .8rem; border-radius: .4rem; border: 1px solid var(--sl-color-gray-5); background: var(--tw-code-bg); color: var(--sl-color-white); font: .86rem/1.5 var(--sl-font-mono); }
+  .actions span { font-size: .72rem; color: var(--sl-color-gray-3); }
+  .actions [data-run] { background: #254dd2; padding: .38rem 1rem; border-radius: .42rem; color: white; }
+  .results { overflow: auto; max-height: 23rem; }
+  .results :global(table) { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .results :global(:is(th,td)) { text-align: left; padding: .52rem 1.25rem; line-height: 1.55; border-top: 1px solid var(--sl-color-hairline); white-space: nowrap; }
+  .results :global(.amount) { text-align: right; }
+  .results :global(th) { color: var(--sl-color-gray-2); font: .78rem var(--sl-font-mono); background: var(--sl-color-gray-7); position: sticky; top: 0; }
+  .results :global(tbody tr:hover) { background: var(--sl-color-accent-low); }
+  .results :global(.status)::before { content: ''; display: inline-block; margin-right: .4rem; border-radius: 100%; background: #e89226; width: .42rem; height: .42rem; }
+  .results :global(.paid)::before { background: #169669; }
+  .results :global(p) { padding: 1.25rem; overflow-wrap: anywhere; }
+  .results :global([role=alert]) { color: var(--sl-color-red-high); background: var(--sl-color-red-low); }
   @media (max-width: 62rem) {
     .walk { grid-template-columns: 1fr; }
     .walk .hint { min-height: auto; }
   }
-  @media (max-width: 38rem) {
-    .explorer { min-height: 25rem; font-size: .8rem; }
-    .sheet { padding: 1rem .7rem .5rem; }
-    .bar, .foot { padding: .7rem; font-size: .75rem; }
-    .sheet :is(th,td) { padding: .62rem .2rem; font-size: .75rem; }
-    .sheet h3 { font-size: 1.2rem; }
-    .status { font-size: .73rem; }
-    .summary { gap: .25rem .55rem; font-size: .75rem; }
+  @media (max-width: 42rem) {
+    .explorer { font-size: .8rem; }
+    .bar, .editor, .foot { padding: .7rem; }
+    .bar, .foot, .tools { font-size: .75rem; gap: .4rem; }
+    .results :global(:is(th,td)) { padding: .62rem .4rem; font-size: .74rem; }
+    .actions span, .bar span { display: none; }
+    .modes button { padding-inline: .4rem; }
+    textarea { font-size: .8rem; }
     ol { font-size: .76rem; }
     li:not(:last-child)::after { margin-inline: .38rem; }
-    td:first-child :global(svg) { display: none; }
-  }
-  @media (max-width: 23rem) {
-    .sheet :is(th,td) { font-size: .7rem; }
-    .status::before { display: none; }
-    .bar { gap: .3rem; }
-    .bar:has([data-back]:not([hidden])) span { display: none; }
   }
 </style>
