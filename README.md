@@ -138,8 +138,9 @@ Click a row and you get a record page: the fields, and — in a rail beside
 them — every table that points at this row, counted, ranked by how much there
 is to read, plus 1-click **Extract fixture…** (walking foreign keys into
 ready-to-paste `INSERT` statements or `insert_graph` JSON with optional PII
-masking) and **Compare envs** (diffing the row side-by-side across sibling
-environments). An empty relationship is shown as a zero rather than hidden,
+masking). The preview lists masked columns and warns when the sample hits a row limit.
+**Compare envs** shows the row side by side across sibling environments.
+An empty relationship shows a zero,
 because "nothing points here through this" is an answer, and a rail that
 quietly dropped it could not be trusted to be the whole list.
 
@@ -186,6 +187,9 @@ nullable FKs), **Join paths** (`path` — shortest `to-one` and `to-many`
 routes between any two tables), and **Environment drift** (`diff` across sibling
 tiers with directional draft `ALTER TABLE` migration SQL), each with ready-to-run
 statements you can copy or open/verify in SQL.
+
+**Schema & perf** also suggests possible missing foreign keys from visible column names,
+types and primary keys. These unverified suggestions never affect joins or navigation.
 
 **Find a value** (⌘K, or the `···` menu) answers the question you have when a
 string arrives from somewhere else and you cannot yet name the table it

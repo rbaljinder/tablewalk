@@ -60,7 +60,7 @@ On a record:
 
 - **Layout** arranges the record: which sections show, in what order, and how many related rows each list holds. See [Pages and layouts](/docs/pages/).
 - **As a page →** opens the record as a [page](/docs/pages/), with its related lists as tabs.
-- **Extract fixture…** walks foreign keys from this record (and optionally its child rows) in topological insert order, with a **Mask PII** toggle (`redact: true`), switching between ready-to-paste **SQL INSERTs** and **`insert_graph` JSON**.
+- **Extract fixture…** walks foreign keys from this record (and optionally its child rows) in topological insert order, with a **Mask PII** toggle (`redact: true`), switching between ready-to-paste **SQL INSERTs** and **`insert_graph` JSON**. Before copying, check the list of masked columns and any limits the fixture reached. A sample right at a limit could be complete or could leave out more rows. These notices stay out of the copied data.
 - **Compare envs** (shown when sibling environments exist for the active database) reads the same primary key across every tier in parallel and renders a side-by-side field matrix highlighting missing rows and differing cell values.
 - **Copy for agent** copies a short Markdown brief: the row, its table's columns, the path you took to it, and the [MCP](/docs/mcp/) call that reads it again.
 
@@ -75,6 +75,7 @@ Each step is kept on a trail, shown above the record, and **Back** returns along
 ![Checking the shape of the sample database: schema findings with inline CREATE INDEX statements and Open in SQL](/shots/shapecheck.webp?v=6)
 
 - **Schema & perf** runs the static catalog `lint`: keyless tables, unindexed foreign keys, references without an `ON DELETE` rule, and timestamps without a zone — with ready-to-run `CREATE INDEX` statements you can copy or **Open in SQL**.
+- **Possible relationships** appear under **Schema & perf** when a column like `invoice.customer_id` has no declared foreign key and matches a single `customer.id` or `customers.id` primary key of the same type in the same schema. These suggestions are unverified. Tablewalk checks only visible catalog metadata, reads no rows, and leaves navigation, joins and fixture extraction unchanged.
 - **Index & scan health** inspects live database statistics (`pg_stat_user_tables`, `pg_stat_user_indexes`, `pg_stat_activity`, `pg_locks` and `pg_blocking_pids` on PostgreSQL; `PRAGMA index_list`, `EXPLAIN QUERY PLAN` and `sqlite_stat1` on SQLite) alongside live connection pool utilization (`inUse/size`, `waiting`, `queued`, `timedOut`) to flag sequential-scan hotspots, unused or duplicate indexes, table bloat, stale planner stats, blocked lock waiters, long-running sessions, and pool saturation.
 - **Data anomalies** runs bounded count-only checks for inverted timestamps (`shipped_at < created_at`), dangling soft-delete lifecycles, negative unsigned business measures (`total`, `quantity < 0`), future-dated audit timestamps (`created_at > tomorrow`), and nullable foreign keys that are almost always populated except for outlier rows.
 - **Join paths** finds the shortest `to-one` and `to-many` routes between any two tables, marks whether each hop is indexed, and generates a `SELECT … JOIN …` statement you can copy or **Open in SQL**.

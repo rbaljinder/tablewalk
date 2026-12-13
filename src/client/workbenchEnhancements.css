@@ -486,6 +486,20 @@
     gap: var(--space-2);
   }
 
+  .wb-fixture-notices:empty {
+    display: none;
+  }
+
+  .wb-fixture-notices {
+    padding: var(--space-2) var(--space-3);
+    border-inline-start: 3px solid var(--accent);
+    background: var(--ground);
+    overflow-wrap: anywhere;
+    overflow: auto;
+    max-block-size: 9rem;
+    font: var(--text-xs) / 1.6 var(--face-ui, var(--sans));
+  }
+
   .wb-fixture-pre {
     margin: 0;
     padding: var(--space-3);
