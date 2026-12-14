@@ -938,9 +938,9 @@ loopback, and `--allowed-host` for reaching it by a name other than
 
 **Desktop** — a native app (macOS, Windows, Linux) is built with every
 release on [GitHub Releases](https://github.com/rbaljinder/tablewalk/releases/latest).
-macOS is signed and notarized, so it opens normally; Windows is not signed
-yet, so its first open needs an "open anyway" past SmartScreen; `npx tablewalk`
-and the container need no such thing.
+Check the release notes for the macOS signing status. macOS may block an
+unsigned download. The Windows installer is unsigned and may trigger a
+SmartScreen warning. You can also run `npx tablewalk` or the container image.
 
 ## Keyboard
 

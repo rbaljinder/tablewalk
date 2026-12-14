@@ -130,7 +130,10 @@ test('page contract: every section survives editing, export, save and reload', a
         width: 'half',
         offsetLeft: 'half',
         when: 'id > 0',
-        streams: [{ from: 'invoice', path: 'customer_id', at: 'invoice_date', text: 'id', badge: 'status', filter: 'total > 0' }],
+        streams: [
+          { from: 'invoice', path: 'customer_id', at: 'invoice_date', text: 'id', badge: 'status', filter: 'total > 500' },
+          { from: 'invoice', path: 'customer_id', at: 'invoice_date', text: 'total', filter: 'total <= 500', compact: true },
+        ],
       },
     ],
   };
@@ -142,13 +145,16 @@ test('page contract: every section survives editing, export, save and reload', a
   await page.getByRole('button', { name: 'Layout', exact: true }).click();
   const builder = page.getByRole('dialog', { name: 'Edit page' });
   const timeline = builder.locator('.pb-timeline');
-  await expect(timeline).toContainText('1 stream');
+  await expect(timeline).toContainText('2 streams');
   await expect(timeline.locator('.pb-fields-btn')).toHaveCount(0);
+  await timeline.getByLabel('Filter rows').last().fill('total <= 400');
   await timeline.getByRole('textbox', { name: 'Section title' }).fill('Recent activity');
   await timeline.getByRole('button', { name: 'Move up', exact: true }).click();
   const expected = structuredClone(definition);
   const [moved] = expected.sections.splice(4, 1);
   moved.title = 'Recent activity';
+  if (moved.kind !== 'timeline') throw new Error('Expected the timeline');
+  moved.streams[1].filter = 'total <= 400';
   expected.sections.splice(3, 0, moved);
   expect(
     await builder
@@ -176,6 +182,8 @@ test('page contract: every section survives editing, export, save and reload', a
   await page.reload();
   await page.getByRole('button', { name: 'Layout', exact: true }).click();
   await expect(timeline.getByRole('textbox', { name: 'Section title' })).toHaveValue('Recent activity');
+  await expect(timeline.getByLabel('Filter rows').first()).toHaveValue('total > 500');
+  await expect(timeline.getByLabel('Filter rows').last()).toHaveValue('total <= 400');
   await builder.getByRole('button', { name: 'Layout options' }).click();
   await expect(builder.getByRole('checkbox', { name: 'Lists as tabs' })).not.toBeChecked();
   await builder.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -695,38 +703,30 @@ test('a section is dragged into position, not clicked up one row at a time', asy
   const builder = page.getByRole('dialog', { name: 'Edit page' });
 
   const rows = builder.locator('.pb-section');
-  /* Settled, not merely "more than one": the dialog builds its rows as the
-     page's relations arrive, and reading the order while it is still filling
-     compares two different lists. */
-  await expect(rows).toHaveCount(2);
-  const kinds = () => rows.evaluateAll((all) => all.map((row) => row.querySelector('.pb-kind')?.textContent ?? ''));
-  const before = await kinds();
+  const kinds = rows.locator('.pb-kind');
+  await expect(kinds).toHaveText(['fields', 'list']);
 
-  /* The grip, not the row: the row is mostly inputs, and a draggable row
-     swallows the click that puts a caret in the title. */
+  // Cross the midpoint with the mouse held down. Chromium needs a dragover
+  // on the destination before release, and the insertion line proves the
+  // builder has accepted this exact drop, even on a busy CI worker.
   const last = rows.last();
-  const box = (await last.boundingBox())!;
-  /* Aimed at the lower half on purpose: the drop lands above or below
-     depending on which half of the row the pointer is in, and the centre of
-     the row directly below is the one position that means "stay". */
-  await rows
-    .first()
-    .locator('.pb-section-grip')
-    .dragTo(last, { targetPosition: { x: box.width / 2, y: box.height - 4 } });
-  const after = await kinds();
-  assertMoved(before, after);
+  await rows.first().locator('.pb-section-grip').hover();
+  await page.mouse.down();
+  try {
+    const box = (await last.boundingBox())!;
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, box.y + box.height / 3, { steps: 8 });
+    await page.mouse.move(x, box.y + box.height * 0.8, { steps: 5 });
+    await expect(last).toHaveClass(/pb-drop-below/);
+  } finally {
+    await page.mouse.up();
+  }
+  await expect(kinds).toHaveText(['list', 'fields']);
 
   /* And the title box still takes a caret, which is what the grip bought. */
   await builder.locator('.pb-title-input').first().click();
   await expect(builder.locator('.pb-title-input').first()).toBeFocused();
 });
-
-/** The first row went somewhere else, and nothing was lost on the way. */
-function assertMoved(before: string[], after: string[]): void {
-  expect(after).toHaveLength(before.length);
-  expect([...after].sort()).toEqual([...before].sort());
-  expect(after).not.toEqual(before);
-}
 
 test('related lists sitting together become tabs, and only the open one is fetched', async ({ page }) => {
   /* Six things pointing at a record is six tables down a page, the sixth a

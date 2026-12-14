@@ -1,3 +1,4 @@
+import { parsePagesConfig } from '@mistriwork/engine/shared/page.js';
 import { DEMO, expect, test } from './support/ownServers';
 import { dataRows, open, toast } from './support/app';
 
@@ -35,6 +36,16 @@ test('compose a view, replace its bookmark and follow a customer key', async ({ 
   await page.setViewportSize({ width: 390, height: 800 });
   const grid = composer.locator('.composer-preview .table-wrap');
   await composer.getByLabel('Filter', { exact: true }).fill('total > 600');
+  // Click the heading text clear of the inline rename button.
+  const total = grid.locator('th[title^="total "]');
+  await total.click({ position: { x: 12, y: 8 } });
+  await expect(total).toHaveClass(/sorted-asc/);
+  await total.click({ position: { x: 12, y: 8 } });
+  const checkSort = async () => {
+    await expect(total).toHaveClass(/sorted-desc/);
+    await expect(grid.locator('tbody tr').first()).toContainText('Dry Creek Vineyards');
+  };
+  await checkSort();
   for (const customer of ['Harbour Freight', 'Dry Creek Vineyards']) {
     await expect(grid).toContainText(customer);
     const left = await grid.evaluate((el) => {
@@ -48,6 +59,7 @@ test('compose a view, replace its bookmark and follow a customer key', async ({ 
     await expect(page.locator('.page-body')).toContainText(customer);
     await page.goBack();
     await expect(composer.getByLabel('Filter', { exact: true })).toHaveValue('total > 600');
+    await checkSort();
     await expect.poll(() => grid.evaluate((el) => el.scrollLeft)).toBe(left);
   }
   for (const width of [1280, 390, 320]) {
@@ -67,7 +79,8 @@ test('compose a view, replace its bookmark and follow a customer key', async ({ 
   }
 });
 
-test('copy a filtered list into metrics and save a breakdown and timeline', async ({ page }) => {
+test('copy a filtered list into metrics and save a breakdown and timeline', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/' + DEMO + '/@customer~1');
   await page.getByRole('button', { name: 'Copy layout' }).click();
   const builder = page.locator('.pb');
@@ -76,7 +89,9 @@ test('copy a filtered list into metrics and save a breakdown and timeline', asyn
   await list.getByLabel('Filter rows').fill('missing_column > 500');
   await builder.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(builder).toContainText('missing_column');
-  await list.getByLabel('Filter rows').fill('status = issued and total > 500');
+  await list.getByLabel('Filter rows').fill('status = issued and total > 300');
+  // Both invoices match for customer 1, but only one fits in the list.
+  await list.getByLabel('Rows', { exact: true }).fill('1');
   await list.getByText('Count matching rows').click();
   await list.getByText('Sum matching rows').click();
   await builder.locator('.pb-metric').first().getByLabel('Format').selectOption('money');
@@ -91,28 +106,38 @@ test('copy a filtered list into metrics and save a breakdown and timeline', asyn
   await builder.getByRole('button', { name: 'Preview', exact: true }).click();
   const preview = page.getByRole('dialog', { name: 'Unsaved page preview' });
   const frame = page.frameLocator('iframe[title="Page layout preview"]');
-  await expect(frame.locator('.metric-number')).toHaveText(['$627.95', '1']);
+  await expect(frame.locator('.metric-number')).toHaveText(['$1,017.45', '2']);
+  await expect(frame.locator('.page-list tbody tr')).toHaveCount(1);
   await preview.getByRole('button', { name: 'Mobile', exact: true }).click();
-  await expect(frame.locator('.metric-number')).toHaveText(['$627.95', '1']);
+  await expect(frame.locator('.metric-number')).toHaveText(['$1,017.45', '2']);
   await preview.getByRole('button', { name: 'Close preview' }).click();
+  await builder.getByRole('button', { name: 'Copy as JSON' }).click();
+  const exported = await page.evaluate(() => navigator.clipboard.readText());
+  const [restored] = parsePagesConfig(JSON.parse(exported), 'Invoice review export');
+  const filtered = { from: 'invoice', path: 'customer_id', filter: 'status = issued and total > 300' };
+  expect(restored.sections.filter((s) => s.kind === 'list')).toMatchObject([{ ...filtered, limit: 1 }]);
+  expect(restored.sections.filter((s) => s.kind === 'metric')).toMatchObject([
+    { ...filtered, fn: 'sum', column: 'total', format: 'money' },
+    { ...filtered, fn: 'count' },
+  ]);
   await builder.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(builder).toHaveCount(0);
   await expect(page.locator('.page-title')).toHaveText('Invoice review');
   await page.reload();
   await expect(page.locator('.page-title')).toHaveText('Invoice review');
   const figures = page.locator('.page-body .metric-number');
-  await expect(figures).toHaveText(['$627.95', '1']);
+  await expect(figures).toHaveText(['$1,017.45', '2']);
   const reviewUrl = page.url();
   await figures.last().click();
-  await expect(dataRows(page)).toHaveCount(1);
-  await expect(dataRows(page)).toContainText('1001');
+  await expect(dataRows(page)).toHaveCount(2);
+  for (const id of ['1001', '1002']) await expect(dataRows(page).filter({ hasText: id })).toHaveCount(1);
   await page.goto(reviewUrl.replace(/~1$/, '~2'));
   await expect(figures).toHaveText(['$0.00', '0']);
   await page.goto(reviewUrl);
   await page.getByRole('button', { name: 'Layout', exact: true }).click();
   await expect(builder.locator('.pb-metric')).toHaveCount(2);
   for (const metric of await builder.locator('.pb-metric').all())
-    await expect(metric.getByLabel('Filter rows')).toHaveValue('status = issued and total > 500');
+    await expect(metric.getByLabel('Filter rows')).toHaveValue('status = issued and total > 300');
   await expect(builder.locator('.pb-metric').first().getByLabel('Format')).toHaveValue('money');
   await expect(builder.getByLabel('Badge')).toHaveValue('status');
   await expect(builder.locator('.pb-breakdown')).toHaveCount(1);
