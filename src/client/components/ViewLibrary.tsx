@@ -34,7 +34,7 @@ async function show(view?: ViewDef, beforeFollow?: () => void) {
 export const openLibrary = () => show();
 export const browseResults = (view: ViewDef, beforeFollow: () => void) => show(view, beforeFollow);
 
-function Frame({ title, children, onDone }: { title: string; children: React.ReactNode; onDone: Done }) {
+export function Frame({ title, children, onDone }: { title: string; children: React.ReactNode; onDone: Done }) {
   const modal = useRef<ModalHandle>(null);
   useEffect(() => {
     const close = () => modal.current?.close();

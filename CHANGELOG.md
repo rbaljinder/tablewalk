@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2
+
+- Open **Explore links** on a record to preview a suggested relationship, use it in either direction for this tab, or remove it without changing the database.
+- See which columns connect the records in your walk. Copy the path without row values or use **Find similar rows** to edit a filter and preview SQL for declared parent links.
+
 ## 1.4.1
 
 - Desktop release notes now report whether the macOS app is unsigned or passed signature and notarization checks.

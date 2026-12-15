@@ -68,6 +68,24 @@ On a record:
 
 Each step is kept on a trail, shown above the record, and **Back** returns along it. `Backspace` (or `⌘[`) steps back one place. Opened from a list, a record steps through that list with `j` and `k`, or with the arrows beside its name, in the list's order and past the end of its page. In the grid, `Space` glances at a row's record without leaving the list. All the keys are on [Keyboard](/docs/keyboard/).
 
+## Explore links
+
+Open a record and choose **Explore links**. Each parent or related list shows the columns used for the match. Choose **Show matches** and open a key to continue. Related lists in this dialog show up to 20 keys. **Copy path without values** copies just the table and column names and directions. A bookmark may lose the choice between two roles pointing to the same table. Follow the specific link again if the path is ambiguous.
+
+### Find similar rows
+
+In the demo, open an invoice, follow its customer and then the country. Choose **Explore links** and select `name` under **Find similar rows**. For an Australian customer the resulting query is:
+
+```text
+invoice customer_id.country_code.name = Australia
+```
+
+**Preview SQL** runs a small read and shows the compiled SQL. Edit the query, preview it again, then choose **Open results**. The query matches invoices for every customer in Australia. **Back** returns to the country. Query generation requires an unambiguous chain of declared, single-column parent links.
+
+### Try a relationship without a foreign key
+
+If a legacy invoice has a `customer_id` column and no constraint, choose **Preview match** on the suggested link. Tablewalk checks the current record and looks up the matching key. If exactly one parent matches, **Use link in this tab** lets you browse in either direction. **Remove link**, reload or change connections to forget it. Temporary links never affect joins, fixtures, writes or agent tools. Explore links is unavailable on connections with row masking or hidden columns.
+
 ## Checking the shape, live health and join paths
 
 **Check the shape** (`⌘K`, the `···` menu, or **Check shape & perf** / **Join paths** on the home page) opens a diagnostics dialog over the active connection:
@@ -75,7 +93,7 @@ Each step is kept on a trail, shown above the record, and **Back** returns along
 ![Checking the shape of the sample database: schema findings with inline CREATE INDEX statements and Open in SQL](/shots/shapecheck.webp?v=6)
 
 - **Schema & perf** runs the static catalog `lint`: keyless tables, unindexed foreign keys, references without an `ON DELETE` rule, and timestamps without a zone — with ready-to-run `CREATE INDEX` statements you can copy or **Open in SQL**.
-- **Possible relationships** appear under **Schema & perf** when a column like `invoice.customer_id` has no declared foreign key and matches a single `customer.id` or `customers.id` primary key of the same type in the same schema. These suggestions are unverified. Tablewalk checks only visible catalog metadata, reads no rows, and leaves navigation, joins and fixture extraction unchanged.
+- **Possible relationships** appear under **Schema & perf** when a column like `invoice.customer_id` has no declared foreign key and matches a single `customer.id` or `customers.id` primary key of the same type in the same schema. These suggestions are unverified. Tablewalk checks only visible catalog metadata, reads no rows during discovery and lets you [try a match](#try-a-relationship-without-a-foreign-key) from a record.
 - **Index & scan health** inspects live database statistics (`pg_stat_user_tables`, `pg_stat_user_indexes`, `pg_stat_activity`, `pg_locks` and `pg_blocking_pids` on PostgreSQL; `PRAGMA index_list`, `EXPLAIN QUERY PLAN` and `sqlite_stat1` on SQLite) alongside live connection pool utilization (`inUse/size`, `waiting`, `queued`, `timedOut`) to flag sequential-scan hotspots, unused or duplicate indexes, table bloat, stale planner stats, blocked lock waiters, long-running sessions, and pool saturation.
 - **Data anomalies** runs bounded count-only checks for inverted timestamps (`shipped_at < created_at`), dangling soft-delete lifecycles, negative unsigned business measures (`total`, `quantity < 0`), future-dated audit timestamps (`created_at > tomorrow`), and nullable foreign keys that are almost always populated except for outlier rows.
 - **Join paths** finds the shortest `to-one` and `to-many` routes between any two tables, marks whether each hop is indexed, and generates a `SELECT … JOIN …` statement you can copy or **Open in SQL**.
