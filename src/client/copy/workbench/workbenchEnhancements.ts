@@ -6,6 +6,7 @@ export const say = defineMessages({
   scopeTables: 'Tables',
   scopeViews: 'SQL views',
   openLibrary: 'Views and pages',
+  exploreLinks: 'Explore links',
   libraryHint: 'Compose a view, browse saved views or build a page',
   focusedScope: { one: 'Focused · {count} table', other: 'Focused · {count} tables' },
   filtersToggle: 'Filters',

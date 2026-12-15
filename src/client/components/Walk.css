@@ -1,0 +1,10 @@
+@layer theme {
+.tw-walk {display:grid;gap:var(--space-3);overflow:auto;min-height:0;overflow-wrap:anywhere}
+.tw-walk section {display:grid;gap:var(--space-2);min-width:0;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius)}
+.tw-walk small {color:var(--accent);font-weight:600}
+.tw-walk pre {white-space:pre-wrap;margin:0;max-width:100%}
+.tw-walk-actions {display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap}
+.tw-walk button {max-width:100%;white-space:normal;justify-self:start}
+.tw-walk .tw-query,.tw-walk .tw-start pre {flex:1 1 100%;min-width:0}
+.tw-walk [role=status]:empty {display:none}
+}

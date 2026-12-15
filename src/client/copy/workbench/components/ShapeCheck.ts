@@ -5,7 +5,7 @@ export const say = defineMessages({
   checkTheShape: 'Check the shape',
   possibleLinks: { one: '{count} possible relationship · unverified', other: '{count} possible relationships · unverified' },
   possibleLinksWhy:
-    'Each _id column matches a table name and the type of its single primary key. No rows were read. These suggestions do not change joins or the database.',
+    'Each _id column matches a table name and the type of its single primary key. No rows were read. Open a source record and choose Explore links to preview a match. Temporary links do not change joins or the database.',
   possibleLinkType: 'Both columns use {type}',
   possibleLinksCapped: 'Showing the first 50 suggestions.',
   readingTheCatalog: 'Reading the catalog…',

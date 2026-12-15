@@ -93,6 +93,10 @@ export function buildFixtures(): void {
   insert.run(2, 'long', 'x'.repeat(EDGE_LONG_LEN));
   edge.exec('CREATE TABLE bigid (id INTEGER PRIMARY KEY, note TEXT)');
   edge.exec("INSERT INTO bigid VALUES (9223372036854775807, 'int64 max'), (1, 'ordinary')");
+  edge.exec(`CREATE TABLE annotation (id INTEGER PRIMARY KEY, document_id INTEGER);
+    CREATE TABLE revision (id INTEGER PRIMARY KEY, original INTEGER REFERENCES document(id), revised INTEGER REFERENCES document(id));
+    INSERT INTO revision VALUES(1,1,1);
+    INSERT INTO annotation VALUES (1,1),(2,1),(3,99),(4,NULL);`);
   edge.close();
 
   writeFileSync(

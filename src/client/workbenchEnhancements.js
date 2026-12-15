@@ -1900,6 +1900,19 @@ export function initWorkbenchEnhancements({ namedBookmark, openShapeCheck, openA
     const recordHeading = shellQuery('.record-heading');
     const recordAsPage = recordHeading?.querySelector('.record-as-page');
     if (curEntry?.kind === 'row' && curEntry.table && curEntry.key && recordHeading && recordAsPage && canUseDatabaseTools()) {
+      if (canExplain && !shellById('wb-walk-btn')) {
+        const walk = document.createElement('button');
+        walk.id = 'wb-walk-btn';
+        walk.type = 'button';
+        walk.className = 'ghost';
+        walk.textContent = say('exploreLinks');
+        walk.onclick = () => {
+          const entry = currentEntry();
+          void import('./components/Walk.js').then((m) => m.openWalk(entry));
+        };
+        recordAsPage.insertAdjacentElement('afterend', walk);
+      }
+      if (!canExplain) shellById('wb-walk-btn')?.remove();
       if (!shellById('wb-extract-fixture-btn')) {
         const fixBtn = document.createElement('button');
         fixBtn.id = 'wb-extract-fixture-btn';
@@ -1934,6 +1947,7 @@ export function initWorkbenchEnhancements({ namedBookmark, openShapeCheck, openA
         shellById('wb-compare-record-btn')?.remove();
       }
     } else {
+      shellById('wb-walk-btn')?.remove();
       shellById('wb-extract-fixture-btn')?.remove();
       shellById('wb-compare-record-btn')?.remove();
     }
