@@ -6,6 +6,7 @@ test('walk to a country, explain the route and find invoices across customers', 
   await page.goto('/' + DEMO + '/invoice/~1004');
   await page.getByRole('button', { name: '4 customer', exact: true }).click();
   await page.getByRole('button', { name: 'AU country', exact: true }).click();
+  await expect(page.locator('.record-heading')).toContainText('Australia');
   await page.reload();
   await page.getByRole('button', { name: 'Explore links' }).click();
   const dialog = page.getByRole('dialog', { name: 'Explore links' });
