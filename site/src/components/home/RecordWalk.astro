@@ -16,6 +16,7 @@ import { Icon } from '@astrojs/starlight/components';
     <p class="hint" aria-live="polite">Which other Harbour Freight invoice includes SKU-1030?</p>
     <button data-start-invoice hidden>Open invoice 1897 →</button>
     <a class="read" href="/docs/getting-started/#start-the-demo">Run the full demo locally <Icon name="right-arrow" /></a>
+    {process.env.TABLEWALK_LOCAL_SQLITE === '1' && <p><a class="read" href="/local/">Open a local SQLite file <Icon name="right-arrow" /></a></p>}
   </div>
   <div class="dock" data-pagefind-ignore>
     <dialog aria-label="Full screen database browser"></dialog>

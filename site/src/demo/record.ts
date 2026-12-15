@@ -2,7 +2,7 @@ import type { Result } from './query';
 
 // Arbitrary SQL and grouped results have no reliable row identity. They still
 // get a field inspector, without inferring relationships from column names.
-export function showRecord(panel: HTMLElement, result: Result, index: number,
+export function showRecord(panel: HTMLElement, result: Pick<Result, 'detail' | 'rows' | 'columns' | 'base' | 'truncated' | 'start'>, index: number,
   follow: (text: string, single: boolean) => void) {
   const { detail, rows, columns, base, truncated, start } = result;
   const fields = detail?.fields ?? columns.map((name, i) => ({ name, value: rows[index][i] }));

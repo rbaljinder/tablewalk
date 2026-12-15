@@ -16,6 +16,14 @@ export default defineConfig({
     '/docs/changelog/': 'https://github.com/rbaljinder/tablewalk/blob/main/CHANGELOG.md',
   },
   integrations: [
+    // Explicit opt-in for the isolated SQLite experiment. No file reader in public builds.
+    ...(process.env.TABLEWALK_LOCAL_SQLITE === '1' ? [{
+      name: 'local-sqlite',
+      hooks: {
+        'astro:config:setup': ({ injectRoute }) =>
+          injectRoute({ pattern: '/local', entrypoint: './src/local/viewer.astro' }),
+      },
+    }] : []),
     starlight({
       /* A broken link or anchor fails the build. */
       plugins: [starlightLinksValidator({ errorOnRelativeLinks: false })],

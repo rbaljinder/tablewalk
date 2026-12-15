@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src blob:; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'" />
+    <link rel="icon" href="data:," />
+    <title>Local SQLite · tablewalk</title>
+  </head>
+  <body>
+    <header><a href="/">tablewalk</a><span>Local SQLite</span><strong>Read only</strong></header>
+    <main data-pagefind-ignore>
+      <section id="welcome">
+        <small>Browser experiment</small>
+        <h1>Walk a SQLite file</h1>
+        <p>Choose a standalone backup up to 16 MiB. Browse records and follow foreign keys without uploading your file. Once the picker is ready, you can disconnect from the network.</p>
+        <label>SQLite snapshot <input id="file" type="file" disabled autocomplete="off" /></label>
+        <p>Use an unencrypted SQLite 3 backup. Leave live databases and their WAL files together. Only ordinary tables are shown.</p>
+        <p>Close the file to discard the in-memory copy and your browsing history for this session.</p>
+      </section>
+      <div class="bar">
+        <span id="status" role="status">Preparing SQLite…</span>
+        <button id="close" hidden>Close file</button>
+        <button id="restart" hidden>Choose another file</button>
+      </div>
+      <section id="browser" hidden>
+        <div class="bar">
+          <button id="back">← Back</button>
+          <label><select aria-label="Tables" id="tables" autocomplete="off"></select></label>
+          <button id="reset">All rows</button>
+        </div>
+        <h2 tabindex="-1"></h2>
+        <section id="list">
+          <div class="scroll" tabindex="0" role="region" aria-label="Table rows"><table></table></div>
+          <div class="bar"><button id="prev">Previous</button><span id="range"></span><button id="next">Next</button></div>
+        </section>
+        <section id="record" hidden>
+          <div class="bar">
+            <button id="rows">← Rows</button><span data-position></span>
+            <button data-previous-record aria-label="Previous record">Prev</button><button data-next-record aria-label="Next record">Next</button>
+          </div>
+          <div class="record-body">
+            <div class="identity"></div>
+            <h3 tabindex="-1"></h3>
+            <div class="fields"><dl></dl><div class="related"><h4>Related</h4><div data-relations></div></div></div>
+          </div>
+        </section>
+      </section>
+    </main>
+    <script src="./viewer.ts"></script>
+  </body>
+</html>
+
+<style is:global>
+  :root { color-scheme: light dark; --paper: light-dark(#fafbf8,#111716); --ink: light-dark(#142d2a,#ecf4f1); --muted: light-dark(#4c6460,#acc1bb); --line: light-dark(#cedbd6,#354742); --accent: light-dark(#00675a,#7ce5ce); --card: light-dark(#fff,#19211f); }
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  body { background: var(--paper); color: var(--ink); margin:0; font: 1rem/1.55 system-ui,sans-serif }
+  header,main { margin:auto; width:min(1160px,92%) }
+  header,.bar { display:flex; gap: .75rem; align-items:center; flex-wrap:wrap; padding:1rem 0 }
+  header { border-bottom:1px solid var(--line); color:var(--muted) }
+  header a { font-weight:750; font-size:1.25rem; color:var(--ink); text-decoration:none; letter-spacing:-.05em }
+  header strong, #close { margin-inline-start:auto }
+  header strong,small { font:.8rem ui-monospace,monospace; color:var(--accent) }
+  #welcome { max-width:36rem; margin:clamp(2rem,9vh,7rem) auto 0 }
+  #welcome:not([hidden]) + .bar { max-width:36rem; margin:auto }
+  h1,h2,h3 { font:500 clamp(2.1rem,6vw,3.5rem)/1.14 Georgia,serif; letter-spacing:-.035em; margin:.75rem 0 1.25rem; overflow-wrap:anywhere }
+  h2,h3 { font-size:2rem }
+  p,#status,#range,.identity,.empty,dt { color:var(--muted) }
+  #welcome label { display:block; padding:1.3rem; background:var(--card); border:1px dashed var(--accent); border-radius:1rem; font-weight:600; margin-block:2rem }
+  input { display:block; max-width:100%; margin-top:.8rem }
+  button,select,input::file-selector-button { background:var(--card); color:var(--accent); font:600 .925rem system-ui; cursor:pointer; border:1px solid var(--line); border-radius:.55rem; min-height:44px; padding:.55rem .85rem }
+  input::file-selector-button,button:hover:enabled { background:var(--accent); color:var(--paper) }
+  input::file-selector-button { margin-right:.75rem }
+  button:disabled { opacity:.55; cursor:default }
+  select { max-width:min(50vw,25rem); margin-left:.5rem }
+  #browser > .bar { display:grid; grid-template-columns:auto minmax(0,1fr) auto; max-width:36rem }
+  #tables { width:100%; max-width:none; margin:0 }
+  #record > .bar { padding-top:0 }
+  h2:focus, h3:focus { outline:none }
+  .scroll { overflow:auto; max-height:62vh; border-radius:.75rem; border:1px solid var(--line) }
+  table { font:.875rem ui-monospace,monospace; background:var(--card); width:100%; border-spacing:0; text-align:left; white-space:nowrap }
+  th,td { padding:.4rem .75rem; border-bottom:1px solid var(--line); max-width:24rem; text-overflow:ellipsis; overflow:hidden }
+  th { position:sticky; top:0; padding-block:1rem; background:var(--paper) }
+  tbody tr { cursor:pointer }
+  tbody tr:hover { background:var(--paper) }
+  .fields { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:2rem }
+  .identity { margin-top:1rem; font: .9rem monospace }
+  .fields,.identity { overflow-wrap:anywhere }
+  dl,.related { background:var(--card); border:1px solid var(--line); border-radius:.75rem; margin:0; padding:1rem }
+  dt { font: .85rem ui-monospace,monospace }
+  dd { white-space:pre-wrap; margin:.25rem 0 1rem }
+  .related { align-self:start }
+  h4 { margin:0 0 .5rem }
+  .related button { display:grid; width:100%; gap:.3rem; text-align:left; margin:.4rem 0 }
+  main { padding-bottom:3rem }
+  @media(max-width:650px) { button,select { padding-inline:.55rem }  .fields { grid-template-columns:minmax(0,1fr); gap:1rem } .bar { gap:.5rem } }
+</style>
