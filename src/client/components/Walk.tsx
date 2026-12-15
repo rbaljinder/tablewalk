@@ -1,3 +1,4 @@
+import { ownedBy } from '@mistriwork/kit/client/requestIdentity.js';
 import { useEffect, useRef, useState } from 'react';
 import { api, currentEntry, go, quote, rowView, state, tableView, whenConnectionChanges } from '@mistriwork/kit/client/core.js';
 import { ask } from '@mistriwork/kit/client/prompt.js';
@@ -89,7 +90,7 @@ function Walk({ entry, schema, connection, current, onDone }: Props) {
         }),
       ],
     };
-    const data = await api('/api/query', { conn: connection, table, columns, filter, limit }, signal);
+    const data = await api('/api/query', { ...ownedBy(connection), table, columns, filter, limit }, signal);
     if (!current() || signal.aborted || !('rows' in data) || !Array.isArray(data.rows)) throw Error();
     return data.rows as Row[];
   };
@@ -203,7 +204,7 @@ function Walk({ entry, schema, connection, current, onDone }: Props) {
                       disabled={busy || !query.trim()}
                       onClick={() =>
                         void run(async (signal) => {
-                          const data = await api('/api/run', { conn: connection, q: query, limit: 5, count: 'none' }, signal);
+                          const data = await api('/api/run', { ...ownedBy(connection), q: query, limit: 5, count: 'none' }, signal);
                           if (!current() || signal.aborted) return;
                           if (!('table' in data) || !data.explain || data.errors?.length || data.table !== hops[0].from) {
                             setNotice(say('previewError'));
