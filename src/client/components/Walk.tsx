@@ -190,6 +190,28 @@ function Walk({ entry, schema, connection, current, onDone }: Props) {
                 </label>
                 {field !== '' && (
                   <>
+                    <button
+                      className="ghost"
+                      onClick={() =>
+                        onDone(
+                          () =>
+                            void import('./Investigations.js').then((m) =>
+                              m.openTools({
+                                initial: {
+                                  base: hops[0].from,
+                                  path: [...hops.map((h) => h.fields[0]), field].join('.'),
+                                  op: '=',
+                                  columns: [],
+                                  order: [],
+                                  limit: 20,
+                                },
+                              }),
+                            ),
+                        )
+                      }
+                    >
+                      {say('reuse')}
+                    </button>
                     <input
                       className="tw-query"
                       disabled={busy}

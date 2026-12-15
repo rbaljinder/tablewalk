@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.3
+
+- Save read-only investigations in your browser. Run up to six related steps with one input, reuse a supported view filter, and preview an agent brief with values omitted by default.
+- Start a page from Customer review, an existing layout or exported page JSON. Tablewalk checks the template against the active schema before opening a separate draft.
+
 ## 1.4.2
 
 - Open **Explore links** on a record to preview a suggested relationship, use it in either direction for this tab, or remove it without changing the database.

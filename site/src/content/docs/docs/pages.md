@@ -16,6 +16,21 @@ Run [the local demo](/docs/getting-started/#start-the-demo) and choose **Explore
 
 The originals stay available. Tablewalk only adds examples to the sample database it generates.
 
+## Reusable investigations
+
+Choose **Views and pages → Investigations**. An investigation runs up to six read-only queries on the active connection using the same input. Each step shows up to 20 rows.
+
+1. Choose `customer` and match `id`. Add the related step `invoice · customer_id`. If your schema has invoice lines, add a step for those too.
+2. Give the investigation a name and call the input `customer_id`. Choose **Save steps**. The definition stays in this browser for this connection. It contains no input value or result rows.
+3. Enter a customer ID. Review the connection and queries, then choose **Run investigation**. Change the input to clear the previous results. **Cancel reads** stops the current request and the remaining steps.
+4. **Open results** puts that query, including its values, in the address bar. To share only the structure, expand **Agent brief** and review the placeholders before copying. Including the input is optional. Copying never invokes an agent.
+
+**Start from a view** lists saved views with one supported comparison and no aggregates. The comparison becomes an input. The investigation keeps the selected field paths and sort order, leaving the original view untouched. You can also start from a parent field in **Explore links** with **Reuse with another value**. If a field disappears, choose a valid column or remove the unavailable step. Connections with hidden columns, row masking or schema-only access cannot run investigations.
+
+## Page templates
+
+Open **Views and pages → Page templates**. Start from **Customer review**, choose an existing page, or paste one page exported with **Copy as JSON**. Review the layout and any filter values before sharing a definition. **Preview in builder** checks the template against the active schema and opens a new draft. Use **Preview** to inspect it with local records. Give the copy a new name and save it when ready. The original layout stays unchanged.
+
 ## Saved filters
 
 A query on a table can be kept under a name. Click **+ Save this filter** beside the chips above the grid and name it: it becomes a tab beside **All** at the top of the table. Saved filters live in this browser.

@@ -135,6 +135,20 @@ function Library({ connection, schema, onDone }: Props) {
         </section>
       )}
       <div className="tw-start">
+        <button
+          className="ghost"
+          disabled={loading}
+          onClick={() => onDone(() => void import('./Investigations.js').then((m) => m.openTools({ views: [...local.views, ...config] })))}
+        >
+          {say('investigate')}
+        </button>
+        <button
+          className="ghost"
+          disabled={loading}
+          onClick={() => onDone(() => void import('./Investigations.js').then((m) => m.openTools({ pages })))}
+        >
+          {say('templates')}
+        </button>
         <label>
           {say('base')}
           <select value={base} onChange={(e) => setBase(e.target.value)}>

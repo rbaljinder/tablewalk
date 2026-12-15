@@ -10,6 +10,8 @@ const record = `/${DEMO}/customer/~1`;
 
 async function openSuggestedPage(page: import('./support/ownServers').Page) {
   await page.goto(record);
+  // The initial key is replaced by the loaded record label before navigation settles.
+  await expect(page.locator('.record-heading')).toContainText('Harbour Freight');
   await page.getByRole('button', { name: 'As a page →' }).click();
   await expect(page.getByRole('button', { name: 'Copy layout' })).toBeVisible();
 }

@@ -8,3 +8,9 @@
 .tw-walk .tw-query,.tw-walk .tw-start pre {flex:1 1 100%;min-width:0}
 .tw-walk [role=status]:empty {display:none}
 }
+@layer theme {
+.tw-walk .tw-start input {min-width:0;flex:1}
+.tw-walk .tw-results {max-height:15rem;min-height:0}
+.tw-library .tw-paste {background:var(--ground);color:inherit;padding:var(--space-2);border:1px solid var(--line);border-radius:var(--radius)}
+.tw-walk summary {cursor:pointer;color:var(--accent)}
+}
