@@ -29,4 +29,6 @@ A PostgreSQL database is connected from the page, or named in a `tablewalk.json`
 
 ## Signing
 
-The macOS app is signed and notarized, so it opens normally. The Windows app is not signed yet, so its first open shows a SmartScreen warning: choose **More info**, then **Run anyway**. `npx tablewalk` and the container image need neither.
+Check **Desktop installers** in the [release notes](https://github.com/rbaljinder/tablewalk/releases) for the macOS signing status of your version. macOS may block an unsigned app when you first open it.
+
+The Windows installer is unsigned and may trigger a SmartScreen warning. You can also run `npx tablewalk` or the container image.

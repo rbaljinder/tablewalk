@@ -82,6 +82,8 @@ In the demo, Harbour Freight has **six invoices**. Two are issued and over $500,
 
 Choose another customer to see the same sections for their account.
 
+**+ Timeline** starts with one stream. To combine multiple streams in a single timeline, edit the `streams` array in the exported JSON. The builder lets you change the date, text, badge and filter for each stream. Options such as `compact` are set in JSON and preserved when you edit the page.
+
 ### When two people edit a page
 
 If another editor changes or deletes a page after you open it, your draft stays open. **Review latest** shows what the server has now. **Save a copy** gives your version a separate page and leaves the other editor’s work intact. You can also copy the JSON before closing the editor.

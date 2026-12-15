@@ -7,9 +7,9 @@
 # desktop build that breaks does not hold up the npm publish, and the matrix
 # lives in one place.
 #
-# macOS builds are signed with a Developer ID certificate and notarised, so a
-# downloaded app opens normally. The five secrets the Mac leg reads for
-# that — MAC_CSC_LINK (a base64 .p12 of the Developer ID cert + key),
+# macOS builds are unsigned unless a Developer ID certificate is configured.
+# The five secrets the Mac leg reads for signing and notarization
+# — MAC_CSC_LINK (a base64 .p12 of the Developer ID cert + key),
 # MAC_CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID —
 # live on the repo. Only the macOS leg reads the certificate, into a keychain
 # it prepares itself; Windows and Linux never see it.
@@ -80,6 +80,7 @@ jobs:
             artifacts: |
               desktop/release/*.dmg
               desktop/release/*.zip
+              desktop/release/mac-signing.txt
           - os: windows-latest
             platform: --win
             artifacts: |
@@ -172,6 +173,24 @@ jobs:
           node scripts/stage.mjs
           npx electron-builder ${{ matrix.platform }} --publish never ${{ env.BUILDER_EXTRA_ARGS }}
 
+      # Carry the verified result with the Mac artifacts. Matrix job outputs
+      # can be overwritten by whichever OS finishes last.
+      - name: Check the macOS app and record its signing status
+        if: matrix.os == 'macos-latest'
+        working-directory: desktop/release
+        shell: bash
+        run: |
+          case "$MAC_SIGNED" in
+            true)
+              app=mac-universal/tablewalk.app
+              codesign --verify --deep --strict "$app"
+              xcrun stapler validate "$app"
+              echo notarized > mac-signing.txt
+              ;;
+            false) echo unsigned > mac-signing.txt ;;
+            *) echo "::error::Missing macOS signing decision"; exit 1 ;;
+          esac
+
       # Upload built installers from each OS leg. On a tag push, the single `publish` job below downloads them and
       # creates/updates the GitHub Release once (avoiding concurrent Release-creation races across the three legs).
       # On a manual dispatch, the artifacts stay on the workflow run for inspection.
@@ -205,23 +224,7 @@ jobs:
           merge-multiple: true
 
       - name: Extract release notes from CHANGELOG.md
-        run: |
-          node -e '
-            const fs = require("node:fs");
-            const ver = process.env.GITHUB_REF_NAME.replace(/^v/, "");
-            const sections = fs.readFileSync("CHANGELOG.md", "utf8").split(/^## /m).slice(1);
-            const hit = sections.find((section) => section.startsWith(`${ver}\n`) || section.startsWith(`${ver}\r\n`) || section.startsWith(`${ver} `));
-            const notes = hit ? hit.slice(hit.indexOf("\n") + 1).trim() : "";
-            const footer = [
-              "### Desktop installers",
-              "- **macOS**: signed and notarized — opens normally.",
-              "- **Windows**: unsigned — SmartScreen → **More info** → **Run anyway**.",
-              "- **Linux**: `chmod +x` the AppImage and run it.",
-              "",
-              "Prefer no install at all? `npx tablewalk` and `ghcr.io/rbaljinder/tablewalk` need neither.",
-            ].join("\n");
-            fs.writeFileSync("release-body.md", notes ? `${notes}\n\n${footer}\n` : `${footer}\n`);
-          '
+        run: node scripts/desktop-release-notes.mjs
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2

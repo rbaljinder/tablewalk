@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1
+
+- Desktop release notes now report whether the macOS app is unsigned or passed signature and notarization checks.
+- Expanded browser tests cover dragging page sections, keeping sort order on Back, saving multi-stream timelines and calculating totals across all matching rows when a list shows only one.
+
 ## 1.4.0
 
 - Follow a repeat purchase from invoice 1897 through a live, editable query in the sample Workbench. Dismiss the walkthrough to explore on your own.
