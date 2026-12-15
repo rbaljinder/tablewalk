@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.4
+
+- Added an opt-in site build for browsing small SQLite backups offline. A disposable worker opens ordinary tables read-only and follows declared keys in both directions. The public site keeps its sample-only demo.
+
 ## 1.4.3
 
 - Save read-only investigations in your browser. Run up to six related steps with one input, reuse a supported view filter, and preview an agent brief with values omitted by default.

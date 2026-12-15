@@ -1,3 +1,4 @@
+import { display } from './display.ts';
 import { compileView, sqlLiteral } from '@mistriwork/engine/shared/view.js';
 import { textToView } from '@mistriwork/engine/shared/viewtext.js';
 import { compileBreakdown, explainBreakdown } from '@mistriwork/engine/shared/breakdown.js';
@@ -36,12 +37,6 @@ function compile(schema: DatabaseSchema, { mode, text }: Query, start: number) {
   const keyIndexes = keys.map(key => compiled.columns.findIndex(c => c.path === key.name));
   const hidden = compiled.columns.flatMap((c, i) => extra.some(key => key.name === c.path) ? [i] : []);
   return { ...compiled, sql, base: view.base, keyIndexes, hidden };
-}
-
-function display(value: SqlValue) {
-  if (value instanceof Uint8Array) return '[' + value.length + ' bytes]';
-  if (typeof value === 'string' && value.length > 512) return value.slice(0, 512) + '…';
-  return value;
 }
 
 // Only the immutable seed survives between queries. Even preparing a second
