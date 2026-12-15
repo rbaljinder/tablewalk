@@ -21,6 +21,7 @@ export const say = defineMessages({
   opening: 'Read matching keys only. Temporary links never change your schema, joins or fixtures.',
   unsupported: 'Find similar rows needs an unambiguous path of declared, single-column parent links.',
   ambiguous: 'The trail does not identify a unique link. Follow a specific relationship from Explore links.',
+  reuse: 'Reuse with another value',
   similar: 'Find similar rows',
   field: 'Match this field',
   choose: 'Choose a field',

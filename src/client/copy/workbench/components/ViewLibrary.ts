@@ -1,5 +1,7 @@
 import { defineMessages } from '@mistriwork/kit/client/messages.js';
 export const say = defineMessages({
+  investigate: 'Investigations',
+  templates: 'Page templates',
   examples: 'Examples',
   exampleView: 'Example view',
   sampleAccount: 'Harbour Freight',

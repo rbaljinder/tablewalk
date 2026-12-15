@@ -12,7 +12,7 @@ import { normaliseView, styleFor } from '@mistriwork/engine/server/resourceReadH
 import { runTool } from '../mcp.js';
 import { attributeWrites } from '@mistriwork/engine/host';
 import { PathError, compileView, explainView, parseViewQuery } from '@mistriwork/engine/shared/view.js';
-import { suggestPage, validatePage, type PageDef } from '@mistriwork/engine/shared/page.js';
+import { parsePagesConfig, suggestPage, validatePage, type PageDef } from '@mistriwork/engine/shared/page.js';
 import type { PageHooks } from '@mistriwork/engine/server/http/pageRoutes.js';
 import { refuse, send } from '@mistriwork/engine/server/http/reply.js';
 import type { PostContext } from '@mistriwork/engine/server/http/context.js';
@@ -41,6 +41,18 @@ function checkPage(schema: PostContext['schema'], page: PageDef) {
 
 export async function authoringRoutes(post: PostContext, trusted = true): Promise<boolean> {
   const { res, path, body, schema, registry, connection } = post;
+
+  // Check a copy against this connection without saving a page or reading rows.
+  if (path === '/api/pages/check-template') {
+    try {
+      const [page] = parsePagesConfig({ pages: [body.page] }, 'Page template');
+      checkPage(schema, page);
+      send(res, 200, { ok: true });
+    } catch (err) {
+      send(res, 400, { error: (err as Error).message });
+    }
+    return true;
+  }
 
   /* Not refused for an untrusted client, though it writes a file under this machine's config directory: the client has no
      way yet to hide the save control when the server is exposed (/api/runtime carries no such flag), and a 403 there is a
