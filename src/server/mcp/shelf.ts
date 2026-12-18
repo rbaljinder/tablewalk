@@ -27,16 +27,18 @@ import { listEnrichedConnections, openFor, ToolError } from './toolkit.js';
 import type { Answer } from './protocol.js';
 import { workspaceQueriesFor } from '../sqlWorkspace.js';
 import { extractSqlParameters } from '../../shared/sqlScript.js';
+import { investigationsFor, statement, type Investigation } from '../../shared/investigations.js';
 
 /**
  * The team's own work, as things an agent can read and run by name.
  *
- * A tablewalk.json carries named views, statements and page definitions, and a
- * layouts file carries the pages someone built in the browser. Those are the
- * questions a team has decided are worth asking — "customers over their
- * limit", "everything about one work order" — written down by the people who
- * know the schema. An agent that cannot see them re-derives them badly, and
- * an agent that can see them starts where the team already got to.
+ * A tablewalk.json carries named views, statements, page definitions and
+ * investigations, and a layouts file carries the pages someone built in the
+ * browser. Those are the questions a team has decided are worth asking —
+ * "customers over their limit", "everything about one work order" — written
+ * down by the people who know the schema. An agent that cannot see them
+ * re-derives them badly, and an agent that can see them starts where the team
+ * already got to.
  *
  * Resources rather than tools: they are documents, they do not change when
  * read, and a client can put them in front of a model without spending a
@@ -47,6 +49,7 @@ export interface Shelf {
   views?: ViewDef[];
   queries: SavedQuery[];
   pages: PageDef[];
+  investigations?: Investigation[];
   /** Pages saved from the browser, read per connection when asked. */
   savedPages?: (connection: string) => Promise<Record<string, unknown>>;
 }
@@ -58,7 +61,7 @@ export function bindShelf(registry: Registry, shelf: Shelf): void {
 }
 
 export function shelfOf(registry: Registry): Shelf {
-  return shelfByRegistry.get(registry) ?? { views: [], queries: [], pages: [] };
+  return shelfByRegistry.get(registry) ?? { views: [], queries: [], pages: [], investigations: [] };
 }
 
 export function viewsFor(all: readonly ViewDef[] | undefined, connectionId: string, connectionName?: string): ViewDef[] {
@@ -367,9 +370,41 @@ export function listResources(registry: Registry, shelf: Shelf, answer: Answer):
               },
             ]
           : []),
+        ...(investigationsFor(shelf.investigations, c.id, c.name).length
+          ? [
+              {
+                uri: `tablewalk://${encodeURIComponent(c.id)}/investigations`,
+                name: `${c.name} — investigations`,
+                description:
+                  'Reusable multi-step investigations from tablewalk.json, runnable via the `run-investigation` prompt or `--investigation`.',
+                mimeType: 'text/markdown',
+              },
+            ]
+          : []),
       ]),
     },
   });
+}
+
+export function investigationsBrief(shelf: Shelf, connId: string, label: string): string {
+  const mine = investigationsFor(shelf.investigations, connId, label);
+  if (!mine.length) return `# ${label} — investigations\n\nNo investigations configured in tablewalk.json for this connection.`;
+  const lines: string[] = [
+    `# ${label} — investigations`,
+    '',
+    'Run these step by step with `query` (or load the `run-investigation` prompt / run `tablewalk --investigation "<name>" --param <value>`).',
+  ];
+  for (const inv of mine) {
+    lines.push('', `## ${inv.name}`);
+    if (inv.description) lines.push(inv.description);
+    lines.push(`Parameter: \`<${inv.parameter}>\``);
+    inv.reads.forEach((read, i) => {
+      const placeholder = read.fromStep ? `<step ${read.fromStep.step + 1}.${read.fromStep.column}>` : `<${inv.parameter}>`;
+      const chain = read.fromStep ? ` _(chained from step ${read.fromStep.step + 1}.${read.fromStep.column})_` : '';
+      lines.push(`${i + 1}. \`${statement(read, placeholder)}\`${chain}`);
+    });
+  }
+  return lines.join('\n');
 }
 
 export function listResourceTemplates(answer: Answer): void {
@@ -425,6 +460,11 @@ export async function completeArgument(registry: Registry, params: Record<string
         .map((p) => p.id);
       const saved = conn ? Object.keys((await activeShelf.savedPages?.(conn).catch(() => ({}))) ?? {}) : [];
       values = [...new Set([...fromConfig, ...saved])];
+    } else if (argument?.name === 'name') {
+      const activeShelf = shelf ?? shelfOf(registry);
+      const conn = context?.arguments?.connection ?? registry.active ?? '';
+      const label = registry.list().find((c) => c.id === conn)?.name;
+      values = investigationsFor(activeShelf.investigations, conn, label).map((inv) => inv.name);
     }
   }
   const matched = values.filter((v) => v.toLowerCase().startsWith(prefix));
@@ -441,7 +481,7 @@ export async function completeArgument(registry: Registry, params: Record<string
 
 export async function readResource(registry: Registry, shelf: Shelf, params: Record<string, unknown>, answer: Answer): Promise<void> {
   const uri = String((params as { uri?: string }).uri ?? '');
-  const match = /^tablewalk:\/\/([^/]+)\/(schema|views|queries|pages|table\/(.+)|page\/(.+))$/.exec(uri);
+  const match = /^tablewalk:\/\/([^/]+)\/(schema|views|queries|pages|investigations|table\/(.+)|page\/(.+))$/.exec(uri);
   if (!match) {
     return answer({ error: { code: -32002, message: `No resource at "${uri}".` } });
   }
@@ -449,7 +489,7 @@ export async function readResource(registry: Registry, shelf: Shelf, params: Rec
     const connId = decodeURIComponent(match[1]);
     const named = registry.list().find((c) => c.id === connId);
     const label = named?.name ?? connId;
-    if (match[2] === 'views' || match[2] === 'queries' || match[2] === 'pages') {
+    if (match[2] === 'views' || match[2] === 'queries' || match[2] === 'pages' || match[2] === 'investigations') {
       /* The shelf is config and files, not the database — answered
          without opening a connection, so a resource about a database
          that is down still reads. */
@@ -458,12 +498,14 @@ export async function readResource(registry: Registry, shelf: Shelf, params: Rec
           ? viewsBrief(shelf, connId, label)
           : match[2] === 'queries'
             ? queriesBrief(registry, shelf, connId, label)
-            : pagesBrief(
-                shelf.pages.filter((p) => !p.connection || p.connection === connId || p.connection === label),
-                (await shelf.savedPages?.(connId)) ?? {},
-                connId,
-                label,
-              );
+            : match[2] === 'investigations'
+              ? investigationsBrief(shelf, connId, label)
+              : pagesBrief(
+                  shelf.pages.filter((p) => !p.connection || p.connection === connId || p.connection === label),
+                  (await shelf.savedPages?.(connId)) ?? {},
+                  connId,
+                  label,
+                );
       return answer({
         result: { contents: [{ uri, mimeType: 'text/markdown', text }] },
       });

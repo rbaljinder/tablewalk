@@ -84,7 +84,7 @@ invoice customer_id.country_code.name = Australia
 
 ### Try a relationship without a foreign key
 
-If a legacy invoice has a `customer_id` column and no constraint, choose **Preview match** on the suggested link. Tablewalk checks the current record and looks up the matching key. If exactly one parent matches, **Use link in this tab** lets you browse in either direction. **Remove link**, reload or change connections to forget it. Temporary links never affect joins, fixtures, writes or agent tools. Explore links is unavailable on connections with row masking or hidden columns.
+If a legacy invoice has a `customer_id` column and no constraint, choose **Preview match** on the suggested link. Tablewalk checks the current record and looks up the matching key. If exactly one parent matches, **Use link in this tab** lets you browse in either direction. **Remove link**, reload or change connections to forget it. Temporary links never affect joins, fixtures, writes or agent tools; choose **Copy config** to promote a verified link into `tablewalk.json` under `"relations"` so joins, reverse counts, paths, fixtures and MCP tools all use it. Explore links is unavailable on connections with row masking or hidden columns.
 
 ## Checking the shape, live health and join paths
 

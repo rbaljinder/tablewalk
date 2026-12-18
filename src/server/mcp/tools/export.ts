@@ -32,7 +32,7 @@ import { MAX_LIMIT } from '@mistriwork/engine/shared/reads.js';
 import { resolveOrder, tableDialect, type Order } from '@mistriwork/engine/shared/schema.js';
 import { continueGroups, keysetAfter, keysetOrder, pageBounds } from '@mistriwork/engine/shared/keysetPage.js';
 import { buildXlsx } from '@mistriwork/engine/server/http/xlsxExport.js';
-import { bindTypedSqlParameters } from '../../../shared/sqlScript.js';
+import { bindTypedSqlParameters, normalizeSqlDialect } from '../../../shared/sqlScript.js';
 import { resolveNamedView, resolveSavedQuery, shelfOf } from '../shelf.js';
 import { ENV_ARG, getConnectionRuntimePolicy, STATS, type Handler, ToolError } from '../toolkit.js';
 
@@ -221,7 +221,7 @@ export const handlers = {
     inFlight++;
     try {
       const connName = registry?.list().find((c) => c.id === id)?.name;
-      const dialect = schema.dialect === 'sqlite' ? 'sqlite' : 'postgres';
+      const dialect = normalizeSqlDialect(schema.dialect);
       let source: Source & { table: string };
       let defaultStem: string | undefined;
       if (text) {

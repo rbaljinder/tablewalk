@@ -31,6 +31,7 @@ import {
   diffResultSets,
   extractSqlParameters,
   formatResultExport,
+  normalizeSqlDialect,
   splitSqlStatements,
   statementAtOffset,
   substituteSqlParameters,
@@ -203,7 +204,7 @@ export function SqlPane({ draft, onDraft, onSwitchConnection, onClose }: SqlPane
   const folderInputRef = useRef<HTMLInputElement>(null);
 
   const schema = (state as { schema?: { label?: string; dialect?: string } }).schema;
-  const dialect = schema?.dialect === 'sqlite' ? 'sqlite' : 'postgres';
+  const dialect = normalizeSqlDialect(schema?.dialect);
   const connections = state as {
     connections?: Array<{
       id: string;

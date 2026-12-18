@@ -171,9 +171,12 @@ Options:
       --sql-file <path>
                       Run or export a .sql file (a path on disk or a saved
                       workspace query under --sql-dir / "sqlDir"), then exit.
+      --investigation <name>
+                      Run a configured investigation from tablewalk.json with
+                      --param, print the results, close all connections, and exit.
       --param <key=value>
-                      With --sql-file or --call: bind a named :param or
-                      {{param}} placeholder; repeatable.
+                      With --sql-file, --investigation or --call: bind a named
+                      :param, {{param}} or investigation input; repeatable.
       --out <path>    With --sql-file, --query or --call export: write exported
                       data directly to this file (.csv, .xlsx, .ndjson, .json, or .gz).
       --batch [path|-]
@@ -183,8 +186,8 @@ Options:
       --all-envs      With --query, --call or --batch: run a read-only call
                       across every environment of the target database in
                       parallel.
-      --format <fmt>  With --query, --call, --batch, --check or --verify-ddl:
-                      output format — json, ndjson, tsv or md.
+      --format <fmt>  With --query, --call, --investigation, --batch, --check or
+                      --verify-ddl: output format — json, ndjson, tsv or md.
       --check         Dial configured connections, verify credentials and
                       guardrails, print a readiness matrix, and exit.
       --verify-ddl <path|->

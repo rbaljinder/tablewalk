@@ -12,6 +12,7 @@ import type { PageDef } from '@mistriwork/engine/shared/page.js';
 import type { ConfigLayout } from '@mistriwork/engine/shared/recordview.js';
 import type { SavedQuery } from '@mistriwork/engine/shared/sqlsaved.js';
 import type { ViewDef } from '@mistriwork/engine/shared/view.js';
+import type { Investigation } from '../../shared/investigations.js';
 import { appMounts, NO_MOUNT } from '@mistriwork/engine/shared/mount.js';
 import { handleBrowser } from './browserHandler.js';
 import { listen, type Listening } from '@mistriwork/engine/server/http/serverCore.js';
@@ -24,6 +25,7 @@ interface BrowserOptions extends Listening {
   readonly queries?: SavedQuery[];
   readonly pages?: PageDef[];
   readonly layouts?: ConfigLayout[];
+  readonly investigations?: Investigation[];
   readonly diagnostics?: RequestDiagnostics;
   /** The path a reverse proxy serves it under (shared/mount.ts); there is no App to mount beneath it. */
   readonly addresses?: { readonly base?: string };
@@ -57,6 +59,7 @@ export function createBrowserApp(options: BrowserOptions): Server {
         ...(options.queries ? { queries: options.queries } : {}),
         ...(options.pages ? { pages: options.pages } : {}),
         ...(options.layouts ? { layouts: options.layouts } : {}),
+        ...(options.investigations ? { investigations: options.investigations } : {}),
         ...(options.diagnostics ? { diagnostics: options.diagnostics } : {}),
         mount: inside,
       }),

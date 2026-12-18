@@ -67,6 +67,7 @@ interface BrowserExtraArgs {
   focusHops?: string;
   sqlDir?: string;
   sqlFile?: string;
+  investigation?: string;
   params?: string[];
   out?: string;
   format?: string;
@@ -143,6 +144,9 @@ function extractBrowserExtraArgs(argv: readonly string[]): BrowserExtraArgs {
     } else if (flag === '--sql-file') {
       const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) [out.sqlFile, i] = got;
+    } else if (flag === '--investigation') {
+      const got = takeValue(flag, inline, argv[i + 1], i);
+      if (got) [out.investigation, i] = got;
     } else if (flag === '--param') {
       const got = takeValue(flag, inline, argv[i + 1], i);
       if (got) {
@@ -183,18 +187,22 @@ function extractBrowserExtraArgs(argv: readonly string[]): BrowserExtraArgs {
       rest.push(arg);
     }
   }
-  const toolModes = [out.query !== undefined, out.call !== undefined, out.sqlFile !== undefined, out.batch !== undefined].filter(
-    Boolean,
-  ).length;
+  const toolModes = [
+    out.query !== undefined,
+    out.call !== undefined,
+    out.sqlFile !== undefined,
+    out.investigation !== undefined,
+    out.batch !== undefined,
+  ].filter(Boolean).length;
   const modes = toolModes + (out.check ? 1 : 0) + (out.verifyDdl !== undefined ? 1 : 0);
   if (modes > 1) {
-    out.error ??= 'Pass only one of --query, --call, --sql-file, --batch, --check, or --verify-ddl.';
+    out.error ??= 'Pass only one of --query, --call, --sql-file, --investigation, --batch, --check, or --verify-ddl.';
   }
   if (out.args !== undefined && out.call === undefined && out.query === undefined && out.sqlFile === undefined) {
     out.error ??= '--args goes with --call, --query, or --sql-file.';
   }
-  if (out.params?.length && out.sqlFile === undefined && out.call === undefined) {
-    out.error ??= '--param goes with --sql-file or --call.';
+  if (out.params?.length && out.sqlFile === undefined && out.call === undefined && out.investigation === undefined) {
+    out.error ??= '--param goes with --sql-file, --investigation, or --call.';
   }
   if (out.out !== undefined && out.sqlFile === undefined && out.query === undefined && out.call !== 'export') {
     out.error ??= '--out goes with --sql-file, --query, or --call export.';
@@ -206,7 +214,7 @@ function extractBrowserExtraArgs(argv: readonly string[]): BrowserExtraArgs {
     out.error ??= '--all-envs goes with --query, --call, --sql-file, or --batch.';
   }
   if (out.format !== undefined && modes === 0) {
-    out.error ??= '--format goes with --query, --call, --sql-file, --batch, --check, or --verify-ddl.';
+    out.error ??= '--format goes with --query, --call, --sql-file, --investigation, --batch, --check, or --verify-ddl.';
   }
   return out;
 }
@@ -278,7 +286,12 @@ export const main: Main = async () => {
     }
   }
 
-  const oneShotTool = extra.query !== undefined || Boolean(extra.call) || Boolean(extra.sqlFile) || extra.batch !== undefined;
+  const oneShotTool =
+    extra.query !== undefined ||
+    Boolean(extra.call) ||
+    Boolean(extra.sqlFile) ||
+    extra.investigation !== undefined ||
+    extra.batch !== undefined;
   /* Detect piped/FIFO/`TABLEWALK_CONFIG_JSON` config before `configNamesApps` touches `opts.config` (reading a FIFO
      twice would lose its contents). Avoids importing `vaultConfig.js` on ordinary starts. */
   const maybePiped =
@@ -314,7 +327,9 @@ export const main: Main = async () => {
     import('@mistriwork/engine/adapters/writeLanes.js'),
   ]);
   let registry = new Registry();
-  let config: Awaited<ReturnType<typeof readStartupConfig>>;
+  let config: Awaited<ReturnType<typeof readStartupConfig>> & {
+    investigations?: import('../../shared/investigations.js').Investigation[];
+  };
   let mcpInputStream: NodeJS.ReadableStream | undefined;
   let startupMeta: { active?: string; only?: boolean; lazy?: boolean } = {};
   const cliOverrides = {
@@ -345,6 +360,7 @@ export const main: Main = async () => {
         queries: loaded.queries,
         pages: loaded.pages,
         layouts: loaded.layouts,
+        investigations: loaded.investigations ?? [],
         apps: [],
         appEnv: {},
       };
@@ -360,6 +376,19 @@ export const main: Main = async () => {
     if (config.loadedConfigText) {
       const { loadConfigEnvMeta } = await import('../mcp/toolkit.js');
       loadConfigEnvMeta(registry, config.loadedConfigText);
+      if (/"investigations"\s*:/.test(config.loadedConfigText)) {
+        try {
+          const parsedDoc = JSON.parse(config.loadedConfigText) as Record<string, unknown>;
+          if (parsedDoc.investigations !== undefined) {
+            const { parseInvestigationsConfig } = await import('../../shared/investigations.js');
+            config.investigations = parseInvestigationsConfig(parsedDoc.investigations, config.configPath ?? 'tablewalk.json');
+          }
+        } catch (err) {
+          console.error(`tablewalk: ${(err as Error).message}`);
+          await registry.closeAll().catch(() => {});
+          process.exit(1);
+        }
+      }
     }
     /* Checked inline here so plain `serve` and `--mcp` do not import `vaultConfig.js` + `blocklist.js`
        (test/cli-startup.test.ts holds plain `serve` at <= 260 modules). */
@@ -389,7 +418,7 @@ export const main: Main = async () => {
       ) ||
       Boolean(
         config.loadedConfigText &&
-        /"(?:blocklist|blockedTables|blockedFields|blockedColumns|lease|environments|redact|redactColumns|redact_columns|maxRows|max_rows|timeoutMs|timeout_ms|focus|focusHops|focus_hops|credentialCommand|credential_command|secrets|dotenv|env|variables|defaultConnection|active|lazy|only)"/.test(
+        /"(?:blocklist|blockedTables|blockedFields|blockedColumns|lease|environments|redact|redactColumns|redact_columns|maxRows|max_rows|timeoutMs|timeout_ms|focus|focusHops|focus_hops|relations|credentialCommand|credential_command|secrets|dotenv|env|variables|defaultConnection|active|lazy|only)"/.test(
           config.loadedConfigText,
         ),
       );
@@ -649,11 +678,12 @@ export const main: Main = async () => {
     const { runCliOneShot } = await import('./vaultConfig.js');
     return runCliOneShot(
       registry,
-      { views: config.views, queries: config.queries, pages: config.pages },
+      { views: config.views, queries: config.queries, pages: config.pages, investigations: config.investigations },
       {
         query: extra.query,
         call: extra.call,
         sqlFile: extra.sqlFile,
+        investigation: extra.investigation,
         params: extra.params,
         out: extra.out,
         args: extra.args,
@@ -710,7 +740,7 @@ export const main: Main = async () => {
     return serveMcpMode(
       opts,
       registry,
-      { views: config.views, queries: config.queries, pages: config.pages },
+      { views: config.views, queries: config.queries, pages: config.pages, investigations: config.investigations },
       packageVersion,
       mcpInputStream,
     );

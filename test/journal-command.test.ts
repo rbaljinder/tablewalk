@@ -95,7 +95,8 @@ test('in-memory SQLite and unsupported schemes are refused without creating file
   for (const [name, url, pattern] of [
     ['mem', ':memory:', /in-memory SQLite/],
     ['memurl', 'sqlite::memory:', /in-memory SQLite/],
-    ['mysql', 'mysql://root@127.0.0.1/shop', /MySQL is not supported/],
+    ['mysql', 'mysql://root@127.0.0.1/shop', /Persistent Undo journals currently support PostgreSQL and SQLite/],
+    ['duckdb', 'duckdb:./analytics.duckdb', /Persistent Undo journals currently support PostgreSQL and SQLite/],
     ['mongo', 'mongodb://127.0.0.1/shop', /Don't know how to open a "mongodb:\/\/" connection/],
   ] as const) {
     const refused = run('journal', '--config', config(name, url, true));

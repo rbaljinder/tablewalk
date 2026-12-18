@@ -9,7 +9,9 @@
  * and Node imports the exact same rules on the server.
  */
 
-export type SqlDialect = 'postgres' | 'sqlite';
+import { normalizeSqlDialect, type SqlDialect } from './sqlHighlight.js';
+
+export { normalizeSqlDialect, type SqlDialect };
 
 export interface SqlStatementSpan {
   /** Zero-based statement index in the script. */
@@ -43,8 +45,8 @@ function stripCommentsAndSpace(sql: string, dialect: SqlDialect): string {
   let i = 0;
   while (i < sql.length) {
     const ch = sql[i];
-    if (ch === '-' && sql[i + 1] === '-') {
-      const nl = sql.indexOf('\n', i + 2);
+    if ((ch === '-' && sql[i + 1] === '-') || (dialect === 'mysql' && ch === '#')) {
+      const nl = sql.indexOf('\n', i + (ch === '#' ? 1 : 2));
       if (nl < 0) break;
       i = nl + 1;
       continue;
@@ -53,7 +55,7 @@ function stripCommentsAndSpace(sql: string, dialect: SqlDialect): string {
       let depth = 1;
       i += 2;
       while (i < sql.length && depth > 0) {
-        if (dialect === 'postgres' && sql[i] === '/' && sql[i + 1] === '*') {
+        if ((dialect === 'postgres' || dialect === 'duckdb') && sql[i] === '/' && sql[i + 1] === '*') {
           depth++;
           i += 2;
         } else if (sql[i] === '*' && sql[i + 1] === '/') {
@@ -129,19 +131,19 @@ export function splitSqlStatements(sql: string, dialect: SqlDialect = 'postgres'
     const ch = sql[i];
 
     // Single-line comment
-    if (ch === '-' && sql[i + 1] === '-') {
-      const nl = sql.indexOf('\n', i + 2);
+    if ((ch === '-' && sql[i + 1] === '-') || (dialect === 'mysql' && ch === '#')) {
+      const nl = sql.indexOf('\n', i + (ch === '#' ? 1 : 2));
       if (nl < 0) break;
       i = nl + 1;
       continue;
     }
 
-    // Block comment (nested on Postgres)
+    // Block comment (nested on Postgres and DuckDB)
     if (ch === '/' && sql[i + 1] === '*') {
       let depth = 1;
       i += 2;
       while (i < sql.length && depth > 0) {
-        if (dialect === 'postgres' && sql[i] === '/' && sql[i + 1] === '*') {
+        if ((dialect === 'postgres' || dialect === 'duckdb') && sql[i] === '/' && sql[i + 1] === '*') {
           depth++;
           i += 2;
         } else if (sql[i] === '*' && sql[i + 1] === '/') {
@@ -154,8 +156,13 @@ export function splitSqlStatements(sql: string, dialect: SqlDialect = 'postgres'
       continue;
     }
 
-    // Postgres E'...' escape string
-    if (dialect === 'postgres' && (ch === 'E' || ch === 'e') && sql[i + 1] === "'" && (i === 0 || !isIdentChar(sql[i - 1]))) {
+    // Postgres/DuckDB E'...' escape string
+    if (
+      (dialect === 'postgres' || dialect === 'duckdb') &&
+      (ch === 'E' || ch === 'e') &&
+      sql[i + 1] === "'" &&
+      (i === 0 || !isIdentChar(sql[i - 1]))
+    ) {
       i += 2;
       while (i < sql.length) {
         if (sql[i] === '\\' && i + 1 < sql.length) {
@@ -175,11 +182,15 @@ export function splitSqlStatements(sql: string, dialect: SqlDialect = 'postgres'
       continue;
     }
 
-    // Single-quoted string or double-quoted identifier (or SQLite backtick)
-    if (ch === "'" || ch === '"' || (dialect === 'sqlite' && ch === '`')) {
+    // Single-quoted string or double-quoted identifier (or backtick in SQLite/MySQL/ClickHouse)
+    if (ch === "'" || ch === '"' || ((dialect === 'sqlite' || dialect === 'mysql' || dialect === 'clickhouse') && ch === '`')) {
       const quote = ch;
       i++;
       while (i < sql.length) {
+        if (quote === "'" && (dialect === 'mysql' || dialect === 'clickhouse') && sql[i] === '\\' && i + 1 < sql.length) {
+          i += 2;
+          continue;
+        }
         if (sql[i] === quote) {
           if (sql[i + 1] === quote) {
             i += 2;
@@ -193,16 +204,25 @@ export function splitSqlStatements(sql: string, dialect: SqlDialect = 'postgres'
       continue;
     }
 
-    // SQLite bracketed identifier [...]
-    if (dialect === 'sqlite' && ch === '[') {
-      const close = sql.indexOf(']', i + 1);
-      if (close < 0) break;
-      i = close + 1;
+    // Bracketed identifier [...] (MSSQL and SQLite)
+    if ((dialect === 'mssql' || dialect === 'sqlite') && ch === '[') {
+      i++;
+      while (i < sql.length) {
+        if (sql[i] === ']') {
+          i++;
+          if (dialect === 'mssql' && sql[i] === ']') {
+            i++;
+            continue;
+          }
+          break;
+        }
+        i++;
+      }
       continue;
     }
 
-    // Postgres dollar-quoted string
-    if (dialect === 'postgres' && ch === '$') {
+    // Postgres/DuckDB dollar-quoted string
+    if ((dialect === 'postgres' || dialect === 'duckdb') && ch === '$') {
       const tag = matchDollarTag(sql, i);
       if (tag) {
         const end = sql.indexOf(tag, i + tag.length);
@@ -286,8 +306,8 @@ function scanParameters(sql: string, dialect: SqlDialect = 'postgres'): ParamTok
   while (i < sql.length) {
     const ch = sql[i];
 
-    if (ch === '-' && sql[i + 1] === '-') {
-      const nl = sql.indexOf('\n', i + 2);
+    if ((ch === '-' && sql[i + 1] === '-') || (dialect === 'mysql' && ch === '#')) {
+      const nl = sql.indexOf('\n', i + (ch === '#' ? 1 : 2));
       if (nl < 0) break;
       i = nl + 1;
       continue;
@@ -296,7 +316,7 @@ function scanParameters(sql: string, dialect: SqlDialect = 'postgres'): ParamTok
       let depth = 1;
       i += 2;
       while (i < sql.length && depth > 0) {
-        if (dialect === 'postgres' && sql[i] === '/' && sql[i + 1] === '*') {
+        if ((dialect === 'postgres' || dialect === 'duckdb') && sql[i] === '/' && sql[i + 1] === '*') {
           depth++;
           i += 2;
         } else if (sql[i] === '*' && sql[i + 1] === '/') {
@@ -308,7 +328,12 @@ function scanParameters(sql: string, dialect: SqlDialect = 'postgres'): ParamTok
       }
       continue;
     }
-    if (dialect === 'postgres' && (ch === 'E' || ch === 'e') && sql[i + 1] === "'" && (i === 0 || !isIdentChar(sql[i - 1]))) {
+    if (
+      (dialect === 'postgres' || dialect === 'duckdb') &&
+      (ch === 'E' || ch === 'e') &&
+      sql[i + 1] === "'" &&
+      (i === 0 || !isIdentChar(sql[i - 1]))
+    ) {
       i += 2;
       while (i < sql.length) {
         if (sql[i] === '\\' && i + 1 < sql.length) {
@@ -327,10 +352,14 @@ function scanParameters(sql: string, dialect: SqlDialect = 'postgres'): ParamTok
       }
       continue;
     }
-    if (ch === "'" || ch === '"' || (dialect === 'sqlite' && ch === '`')) {
+    if (ch === "'" || ch === '"' || ((dialect === 'sqlite' || dialect === 'mysql' || dialect === 'clickhouse') && ch === '`')) {
       const quote = ch;
       i++;
       while (i < sql.length) {
+        if (quote === "'" && (dialect === 'mysql' || dialect === 'clickhouse') && sql[i] === '\\' && i + 1 < sql.length) {
+          i += 2;
+          continue;
+        }
         if (sql[i] === quote) {
           if (sql[i + 1] === quote) {
             i += 2;
@@ -343,7 +372,22 @@ function scanParameters(sql: string, dialect: SqlDialect = 'postgres'): ParamTok
       }
       continue;
     }
-    if (dialect === 'postgres' && ch === '$') {
+    if ((dialect === 'mssql' || dialect === 'sqlite') && ch === '[') {
+      i++;
+      while (i < sql.length) {
+        if (sql[i] === ']') {
+          i++;
+          if (dialect === 'mssql' && sql[i] === ']') {
+            i++;
+            continue;
+          }
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if ((dialect === 'postgres' || dialect === 'duckdb') && ch === '$') {
       const tag = matchDollarTag(sql, i);
       if (tag) {
         const end = sql.indexOf(tag, i + tag.length);

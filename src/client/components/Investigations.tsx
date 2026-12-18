@@ -6,7 +6,20 @@ import { ownedBy } from '@mistriwork/kit/client/requestIdentity.js';
 import { parsePagesConfig, pageConfig, type PageDef } from '@mistriwork/engine/shared/page.js';
 import type { DatabaseSchema } from '@mistriwork/engine/shared/schema.js';
 import type { ViewDef } from '@mistriwork/engine/shared/view.js';
-import { bind, fieldFor, fromView, related, singleRead, statement, type Investigation, type Read } from '../investigations.js';
+import {
+  bind,
+  bindValues,
+  chainedRelated,
+  extractStepValues,
+  fieldFor,
+  formatInvestigationConfigSnippet,
+  fromView,
+  related,
+  singleRead,
+  statement,
+  type Investigation,
+  type Read,
+} from '../investigations.js';
 import { customerTemplate } from '../../shared/customerTemplate.js';
 import './Walk.css';
 import { Frame } from './ViewLibrary.js';
@@ -153,10 +166,10 @@ function readSaved(connection: string): Investigation[] {
       )
     : [];
 }
-type Answer = { q: string; table: string; rows: Record<string, unknown>[]; columns: string[] };
+type Answer = { q: string; table: string; rows: Record<string, unknown>[]; columns: string[]; skipped?: string };
 function Investigator({ schema, connection, initial, views = [], current, onDone }: Props) {
   const conn = state.connections?.find((c) => c.id === connection);
-  const allowed = conn && conn.rows !== false && !conn.hidesColumns && !('redactsRows' in conn && conn.redactsRows);
+  const allowed = Boolean(conn && conn.rows !== false);
   const tables = schema.tables.filter((t) => t.columns.length && !t.isView);
   const first = (base: string) => {
     const fields = tables.find((t) => t.id === base)?.columns ?? [];
@@ -164,8 +177,10 @@ function Investigator({ schema, connection, initial, views = [], current, onDone
   };
   const start = first(tables.find((t) => t.id === currentEntry()?.table)?.id ?? tables[0]?.id ?? '');
   const [saved, setSaved] = useState(() => readSaved(connection));
+  const [committed, setCommitted] = useState<Investigation[]>([]);
   const [reads, setReads] = useState([initial ?? start]);
   const [selected, setSelected] = useState('');
+  const [selectedSource, setSelectedSource] = useState<'browser' | 'config' | ''>('');
   const [name, setName] = useState('');
   const [param, setParam] = useState('input');
   const [input, setInput] = useState('');
@@ -175,31 +190,50 @@ function Investigator({ schema, connection, initial, views = [], current, onDone
   const [running, setRunning] = useState(false);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void api('/api/investigations', { ...ownedBy(connection) }, ctrl.signal)
+      .then((res) => {
+        if (ctrl.signal.aborted || !current()) return;
+        const list = Array.isArray(res?.investigations) ? (res.investigations as Investigation[]) : [];
+        setCommitted(list.map((inv) => ({ ...inv, source: 'config' as const })));
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [connection]);
+
   const root = reads[0];
   const fields = tables.find((t) => t.id === root.base)?.columns ?? [];
   const next = useMemo(
-    () => related(schema, reads.at(-1)!).filter((r) => !reads.some((s) => r.base === s.base && r.path === s.path)),
+    () => related(schema, reads.at(-1)!).filter((r) => !reads.some((s) => !s.fromStep && r.base === s.base && r.path === s.path)),
     [schema, reads],
   );
+  const chainedNext = useMemo(() => {
+    const lastIdx = reads.length - 1;
+    return chainedRelated(schema, reads[lastIdx].base, lastIdx).filter(
+      (r) =>
+        !reads.some(
+          (s) =>
+            s.fromStep?.step === r.fromStep?.step && s.fromStep?.column === r.fromStep?.column && s.base === r.base && s.path === r.path,
+        ),
+    );
+  }, [schema, reads]);
   const sources = views.flatMap((v) => {
     const read = fromView(v);
     return read ? [{ read, label: v.name }] : [];
   });
-  const queries = reads.map((r) => bind(schema, r, input));
+  const queries = reads.map((r) => (r.fromStep ? (fieldFor(schema, r.base, r.path) ? '__chained__' : undefined) : bind(schema, r, input)));
   const invalid = queries.findIndex((q) => !q);
   const placeholder = /^[a-z_]\w*$/i.test(param) ? param : 'input';
   const brief = reads
-    .map((r, i) =>
-      JSON.stringify({
-        tool: 'query',
-        args: {
-          q:
-            include && queries[i]
-              ? queries[i]
-              : statement(r, '<' + placeholder + ' (' + (fieldFor(schema, r.base, r.path)?.type ?? '?') + ')>'),
-        },
-      }),
-    )
+    .map((r, i) => {
+      const q = r.fromStep
+        ? statement(r, '<step ' + (r.fromStep.step + 1) + '.' + r.fromStep.column + '>')
+        : include && queries[i]
+          ? queries[i]
+          : statement(r, '<' + placeholder + ' (' + (fieldFor(schema, r.base, r.path)?.type ?? '?') + ')>');
+      return JSON.stringify({ tool: 'query', args: { q } });
+    })
     .join('\n');
   const reset = () => {
     pending.current?.abort();
@@ -209,10 +243,11 @@ function Investigator({ schema, connection, initial, views = [], current, onDone
     setInclude(false);
     setInput('');
   };
-  function change(steps: Read[], item?: Investigation) {
+  function change(steps: Read[], item?: Investigation, src: 'browser' | 'config' | '' = '') {
     reset();
     setReads(steps);
-    setSelected(item?.name ?? '');
+    setSelected(item ? (src === 'config' ? `config:${item.name}` : item.name) : '');
+    setSelectedSource(item ? src : '');
     setName(item?.name ?? '');
     setParam(item?.parameter ?? 'input');
   }
@@ -236,6 +271,7 @@ function Investigator({ schema, connection, initial, views = [], current, onDone
     if (remove) change([start]);
     else {
       setSelected(name.trim());
+      setSelectedSource('browser');
       setMessage(say('saved'));
     }
   }
@@ -246,15 +282,37 @@ function Investigator({ schema, connection, initial, views = [], current, onDone
     pending.current = cancel;
     setRunning(true);
     setAnswers([]);
+    const collected: Answer[] = [];
     for (const [i, read] of reads.entries()) {
       if (!current() || cancel.signal.aborted) return;
       setMessage(say('running', { step: i + 1 }));
       try {
-        const q = queries[i]!;
+        let q: string | undefined;
+        if (read.fromStep) {
+          const prior = collected[read.fromStep.step];
+          const vals = prior ? extractStepValues(prior.rows, read.fromStep.column) : [];
+          q = bindValues(schema, read, vals);
+          if (!q) {
+            const skippedAnswer: Answer = {
+              q: '',
+              table: read.base,
+              columns: [],
+              rows: [],
+              skipped: say('skipped', { step: read.fromStep.step + 1, column: read.fromStep.column }),
+            };
+            collected.push(skippedAnswer);
+            setAnswers((prev) => [...prev, skippedAnswer]);
+            continue;
+          }
+        } else {
+          q = queries[i];
+        }
+        if (!q) throw Error();
         const data = await api('/api/run', { ...ownedBy(connection), q, limit: read.limit, count: 'none' }, cancel.signal);
         if (!current() || cancel.signal.aborted) return;
         if (!('table' in data) || !data.rows || !data.columns || data.table !== read.base || data.errors?.length) throw Error();
-        const answer = { q, table: read.base, columns: data.columns, rows: data.rows };
+        const answer: Answer = { q, table: read.base, columns: data.columns, rows: data.rows };
+        collected.push(answer);
         setAnswers((prev) => [...prev, answer]);
       } catch {
         if (!cancel.signal.aborted) {
@@ -280,17 +338,44 @@ function Investigator({ schema, connection, initial, views = [], current, onDone
                 disabled={running}
                 value={selected}
                 onChange={(e) => {
-                  const item = saved.find((c) => c.name === e.target.value);
-                  change(item?.reads ?? [start], item);
+                  const val = e.target.value;
+                  if (val.startsWith('config:')) {
+                    const item = committed.find((c) => `config:${c.name}` === val);
+                    change(item?.reads ?? [start], item, item ? 'config' : '');
+                  } else {
+                    const item = saved.find((c) => c.name === val);
+                    change(item?.reads ?? [start], item, item ? 'browser' : '');
+                  }
                 }}
               >
                 <option value="">{say('newRead')}</option>
-                {saved.map((c) => (
-                  <option key={c.name}>{c.name}</option>
-                ))}
+                {committed.length > 0 && (
+                  <optgroup label={say('configGroup')}>
+                    {committed.map((c) => (
+                      <option key={`config:${c.name}`} value={`config:${c.name}`}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {committed.length > 0 ? (
+                  <optgroup label={say('browserGroup')}>
+                    {saved.map((c) => (
+                      <option key={c.name} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : (
+                  saved.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))
+                )}
               </select>
             </label>
-            {selected && (
+            {selected && selectedSource === 'browser' && (
               <button className="ghost" disabled={running} onClick={() => persist(true)}>
                 {say('remove')}
               </button>
@@ -337,7 +422,10 @@ function Investigator({ schema, connection, initial, views = [], current, onDone
             </h3>
             {reads.map((r, i) => (
               <code key={i}>
-                {i + 1}. {queries[i] ?? statement(r, '{{' + placeholder + '}}')}
+                {i + 1}.{' '}
+                {r.fromStep
+                  ? `${statement(r, '{{step' + (r.fromStep.step + 1) + '.' + r.fromStep.column + '}}')} (${say('chainedTag', { step: r.fromStep.step + 1, column: r.fromStep.column })})`
+                  : (queries[i] ?? statement(r, '{{' + placeholder + '}}'))}
               </code>
             ))}
             <div className="tw-walk-actions">
@@ -350,6 +438,7 @@ function Investigator({ schema, connection, initial, views = [], current, onDone
                     onChange={(e) => {
                       reset();
                       setSelected('');
+                      setSelectedSource('');
                       setReads([...reads, next[+e.target.value]]);
                     }}
                   >
@@ -364,6 +453,35 @@ function Investigator({ schema, connection, initial, views = [], current, onDone
                   </select>
                 </label>
               )}
+              {chainedNext.length > 0 && reads.length < 6 && (
+                <label>
+                  {say('chain')}{' '}
+                  <select
+                    value=""
+                    disabled={running}
+                    onChange={(e) => {
+                      reset();
+                      setSelected('');
+                      setSelectedSource('');
+                      setReads([...reads, chainedNext[+e.target.value]]);
+                    }}
+                  >
+                    <option disabled value="">
+                      +
+                    </option>
+                    {chainedNext.map((r, i) => (
+                      <option value={i} key={i}>
+                        {say('chainedOption', {
+                          table: r.base,
+                          path: r.path,
+                          step: (r.fromStep?.step ?? 0) + 1,
+                          column: r.fromStep?.column ?? '',
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {reads.length > 1 && (
                 <button
                   className="ghost"
@@ -371,6 +489,7 @@ function Investigator({ schema, connection, initial, views = [], current, onDone
                   onClick={() => {
                     reset();
                     setSelected('');
+                    setSelectedSource('');
                     setReads(reads.slice(0, -1));
                   }}
                 >
@@ -390,6 +509,22 @@ function Investigator({ schema, connection, initial, views = [], current, onDone
             </label>
             <button disabled={running || !name.trim()} onClick={() => persist()}>
               {say('save')}
+            </button>
+            <button
+              className="ghost"
+              disabled={running}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(
+                    formatInvestigationConfigSnippet({ name: name.trim() || 'Investigation', parameter: placeholder, reads }),
+                  );
+                  setMessage(say('configCopied'));
+                } catch {
+                  setMessage(say('copyError'));
+                }
+              }}
+            >
+              {say('copyConfig')}
             </button>
           </div>
           <p className="note">{say('scope')}</p>
@@ -425,9 +560,11 @@ function Investigator({ schema, connection, initial, views = [], current, onDone
                 <h3>
                   {a.table} · {a.rows.length}
                 </h3>
-                <button onClick={() => onDone(() => go(tableView(a.table, a.q)))}>{say('result')}</button>
+                {a.q && <button onClick={() => onDone(() => go(tableView(a.table, a.q)))}>{say('result')}</button>}
               </div>
-              {!a.rows.length ? (
+              {a.skipped ? (
+                <p>{a.skipped}</p>
+              ) : !a.rows.length ? (
                 <p>{say('empty')}</p>
               ) : (
                 <div className="tw-results">

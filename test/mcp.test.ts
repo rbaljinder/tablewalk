@@ -1900,15 +1900,17 @@ describe('completions and subscriptions', () => {
 });
 
 describe('prompts: the packaged walks', () => {
-  test('the four workflows are listed with their arguments', async () => {
+  test('the five workflows are listed with their arguments', async () => {
     const listed = await call('prompts/list');
     const prompts = (listed.result as { prompts: Array<{ name: string; arguments: Array<{ name: string; required?: boolean }> }> }).prompts;
     assert.deepEqual(
       prompts.map((p) => p.name),
-      ['orient', 'pre-migration-check', 'investigate-row', 'compare-environments'],
+      ['orient', 'pre-migration-check', 'investigate-row', 'compare-environments', 'run-investigation'],
     );
     const check = prompts.find((p) => p.name === 'pre-migration-check')!;
     assert.ok(check.arguments.find((a) => a.name === 'tables')?.required);
+    const inv = prompts.find((p) => p.name === 'run-investigation')!;
+    assert.ok(inv.arguments.find((a) => a.name === 'name')?.required);
   });
 
   test('orient arrives with the brief embedded, not instructions to fetch it', async () => {

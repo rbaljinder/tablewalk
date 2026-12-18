@@ -102,11 +102,14 @@ async function served(args: string[]): Promise<string[]> {
    module still stays out.
    Engine 1.14.0 added built-in multi-dialect adapters (`mysql*`, `duckdb*`, `mssql*`, `clickhouse`, `poolRuntime`,
    `viewCache`) behind `adapters/connect` plus `server/http/xlsxExport`, raising `--mcp` to 236 and serving to 310
-   while every forbidden mode module still stays out. */
+   while every forbidden mode module still stays out.
+   Engine 1.15.11 added `adapters/dialectAnalytics`, `adapters/duckdbWrites`, `adapters/mssqlWrites`,
+   `shared/pageReadUnavailable`, and `adapters/socketSilence` behind `@mistriwork/engine/host`, raising `--mcp` to 239
+   and serving to 317 while every forbidden mode module still stays out. */
 const HELP_CEILING = 40;
 const VERSION_CEILING = 70;
-const MCP_CEILING = 238;
-const SERVE_CEILING = 313;
+const MCP_CEILING = 245;
+const SERVE_CEILING = 322;
 
 const oneTable = (t: { after(fn: () => void): void }): string => {
   const directory = mkdtempSync(join(tmpdir(), 'tablewalk-startup-db-'));

@@ -123,6 +123,7 @@ export interface ConnectionConfigExtras {
   focus_hops?: unknown;
   sqlDir?: unknown;
   sql_dir?: unknown;
+  relations?: unknown;
 }
 
 export interface TopLevelConfigExtras {
@@ -140,6 +141,8 @@ export interface TopLevelConfigExtras {
   focus_hops?: unknown;
   sqlDir?: unknown;
   sql_dir?: unknown;
+  relations?: unknown;
+  investigations?: unknown;
 }
 
 export interface RuntimeConnectionPolicy {
@@ -222,7 +225,9 @@ export function loadConfigEnvMeta(registry: Registry, rawConfigJsonText: string)
     parsed.focusHops !== undefined ||
     parsed.focus_hops !== undefined ||
     parsed.sqlDir !== undefined ||
-    parsed.sql_dir !== undefined
+    parsed.sql_dir !== undefined ||
+    parsed.relations !== undefined ||
+    parsed.investigations !== undefined
   ) {
     setTopLevelConfigExtras(registry, {
       ...(parsed.blocklist !== undefined ? { blocklist: parsed.blocklist } : {}),
@@ -239,6 +244,8 @@ export function loadConfigEnvMeta(registry: Registry, rawConfigJsonText: string)
       ...(parsed.focus_hops !== undefined ? { focus_hops: parsed.focus_hops } : {}),
       ...(parsed.sqlDir !== undefined ? { sqlDir: parsed.sqlDir } : {}),
       ...(parsed.sql_dir !== undefined ? { sql_dir: parsed.sql_dir } : {}),
+      ...(parsed.relations !== undefined ? { relations: parsed.relations } : {}),
+      ...(parsed.investigations !== undefined ? { investigations: parsed.investigations } : {}),
     });
   }
   if (!Array.isArray(parsed.connections)) return;
@@ -267,7 +274,8 @@ export function loadConfigEnvMeta(registry: Registry, rawConfigJsonText: string)
       rec.focusHops !== undefined ||
       rec.focus_hops !== undefined ||
       rec.sqlDir !== undefined ||
-      rec.sql_dir !== undefined;
+      rec.sql_dir !== undefined ||
+      rec.relations !== undefined;
     if (!database && !env && !hasExtras) continue;
     const match =
       configs.find((c) => c.source === 'config' && c.name === name && !usedIds.has(c.id)) ??
@@ -298,6 +306,7 @@ export function loadConfigEnvMeta(registry: Registry, rawConfigJsonText: string)
           ...(rec.focus_hops !== undefined ? { focus_hops: rec.focus_hops } : {}),
           ...(rec.sqlDir !== undefined ? { sqlDir: rec.sqlDir } : {}),
           ...(rec.sql_dir !== undefined ? { sql_dir: rec.sql_dir } : {}),
+          ...(rec.relations !== undefined ? { relations: rec.relations } : {}),
         });
       }
     }

@@ -7,7 +7,7 @@
  * table" has nothing in it to retry with.
  */
 import { Refusal, clampLimit, STATEMENT_TIMEOUT_MS, distance, type DatabaseSchema } from '@mistriwork/engine/host';
-import { bindTypedSqlParameters } from '../../../shared/sqlScript.js';
+import { bindTypedSqlParameters, normalizeSqlDialect } from '../../../shared/sqlScript.js';
 import { resolveSavedQuery, shelfOf } from '../shelf.js';
 import { ENV_ARG, getConnectionRuntimePolicy, READS, STATS, type Handler, ToolError } from '../toolkit.js';
 
@@ -134,7 +134,7 @@ export const handlers = {
     const picked = rawSaved ? resolveSavedQuery(shelfOf(registry).queries, id, connName, rawSaved, registry) : undefined;
     const baseStatement = picked ? picked.sql.trim() : rawStatement!;
     if (!baseStatement) throw new ToolError('invalid_argument', 'Nothing to run.');
-    const dialect = schema.dialect === 'sqlite' ? 'sqlite' : 'postgres';
+    const dialect = normalizeSqlDialect(schema.dialect);
     const bound = bindTypedSqlParameters(baseStatement, rawParams as Record<string, unknown> | undefined, dialect);
     if (bound.missing.length > 0) {
       throw new ToolError(

@@ -13,7 +13,7 @@
  * and string literals.
  */
 import { findTable, state } from '@mistriwork/kit/client/core.js';
-import { isInsideSqlLiteralOrComment } from '../shared/sqlHighlight.js';
+import { isInsideSqlLiteralOrComment, normalizeSqlDialect } from '../shared/sqlHighlight.js';
 import { extractSqlParameters, statementAtOffset } from '../shared/sqlScript.js';
 import { say } from './copy/workbench/sqlcomplete.js';
 
@@ -102,6 +102,19 @@ const POSTGRES_EXTRAS = [
 ];
 
 const SQLITE_EXTRAS = ['STRFTIME(', 'GROUP_CONCAT(', 'JSON_EXTRACT(', 'IFNULL(', 'IIF(', 'DATETIME('];
+const MYSQL_EXTRAS = ['IFNULL(', 'GROUP_CONCAT(', 'DATE_FORMAT(', 'JSON_EXTRACT(', 'NOW()', 'CONCAT_WS('];
+const DUCKDB_EXTRAS = ['ILIKE', 'QUALIFY', 'DATE_TRUNC(', 'READ_PARQUET(', 'READ_CSV(', 'STRING_AGG(', 'UNNEST('];
+const MSSQL_EXTRAS = ['TOP', 'ISNULL(', 'GETDATE()', 'DATEADD(', 'DATEDIFF(', 'STRING_AGG(', 'IIF('];
+const CLICKHOUSE_EXTRAS = ['PREWHERE', 'FINAL', 'TOSTARTOFMONTH(', 'TOSTARTOFDAY(', 'ARRAYJOIN(', 'GROUP_CONCAT('];
+
+const DIALECT_EXTRAS = {
+  postgres: POSTGRES_EXTRAS,
+  sqlite: SQLITE_EXTRAS,
+  mysql: MYSQL_EXTRAS,
+  duckdb: DUCKDB_EXTRAS,
+  mssql: MSSQL_EXTRAS,
+  clickhouse: CLICKHOUSE_EXTRAS,
+};
 
 /** Words after which a table name is what comes next. */
 const EXPECTS_TABLE = /\b(from|join|update|into|table)\s+(\w*)$/i;
@@ -232,7 +245,7 @@ function fkJoinSuggestions(scope, word) {
  */
 export function sqlSuggestions(text, caret) {
   if (!state.schema) return [];
-  const dialect = state.schema.dialect === 'sqlite' ? 'sqlite' : 'postgres';
+  const dialect = normalizeSqlDialect(state.schema.dialect);
   if (isInsideSqlLiteralOrComment(text, caret, dialect)) return [];
 
   const { word } = tokenAt(text, caret);
@@ -343,7 +356,7 @@ export function sqlSuggestions(text, caret) {
     }
   }
 
-  const dialectExtras = dialect === 'sqlite' ? SQLITE_EXTRAS : POSTGRES_EXTRAS;
+  const dialectExtras = DIALECT_EXTRAS[dialect] ?? POSTGRES_EXTRAS;
   if (!word || EXPECTS_TABLE.test(before) === false) {
     for (const keyword of KEYWORDS) {
       if (starts(keyword)) {

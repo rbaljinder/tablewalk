@@ -30,5 +30,7 @@ export const say = defineMessages({
   run: 'Open results',
   loading: 'Reading…',
   noCopy: 'Could not copy the path. Select the text to copy it.',
+  copyConfig: 'Copy config',
+  configCopied: 'Relation snippet copied for tablewalk.json.',
   previewError: 'Check the query and try again.',
 });

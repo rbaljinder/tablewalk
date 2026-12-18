@@ -539,6 +539,23 @@ the copy in your browser is what you chose afterwards. A malformed entry in any
 of these stops the server and names the entry and the fix — a page that
 silently did not appear is a bug report that starts "I definitely wrote it".
 
+Two additional optional sections bring FK-less schemas and repeatable team
+runbooks under version control too:
+
+- **`"relations"`** (top-level or per connection): declare logical foreign keys
+  that the database does not enforce (`{ "from": "invoice.customer_id", "to": "customer.id" }`,
+  or composite `{ "from": "shipment", "columns": ["org_id", "order_id"], "to": "orders", "targetColumns": ["org_id", "id"] }`).
+  Declared relations light up bidirectional walking, reverse counts, `path`,
+  `fixture`, pages, views, `--focus`, and MCP while staying marked `virtual` so
+  delete impact and schema lint never mistake them for database-enforced constraints.
+  Use **Copy config** inside **Explore links** to promote any suggested link.
+- **`"investigations"`**: commit reusable multi-step read-only runbooks with
+  optional step-to-step chaining (`"fromStep": { "step": 0, "column": "id" }`).
+  They appear alongside personal browser investigations in the Workbench, on
+  the MCP shelf (`tablewalk://{connection}/investigations` and the
+  `run-investigation` prompt), and from the CLI via
+  `tablewalk --investigation "<name>" --param <value> --format md`.
+
 Looked for in `./tablewalk.json`, `./.tablewalk.json`, then
 `$XDG_CONFIG_HOME/tablewalk/connections.json`. They appear in a picker in the
 sidebar and are **opened lazily** — naming eight databases does not mean
@@ -771,13 +788,14 @@ mistri --app <dir>            an App, served: the App framework's, npx @mistriwo
                               all connections, and exit
       --args <json>           with --call, --query or --sql-file: JSON object of arguments
       --sql-file <path>       run or export a .sql file (on disk or under --sql-dir) and exit
-      --param <key=value>     with --sql-file or --call: bind :param or {{param}}; repeatable
+      --investigation <name>  run a configured investigation from tablewalk.json with --param and exit
+      --param <key=value>     with --sql-file, --investigation or --call: bind :param, {{param}} or investigation input; repeatable
       --out <path>            with --sql-file, --query or --call export: write directly to this file (.csv, .xlsx, .ndjson, .json, or .gz)
       --batch [path|-]        run newline-delimited queries or JSON {"tool","args"}
                               calls over one session, print NDJSON, and exit
       --all-envs              with --query, --call or --batch: run a read-only
                               call across every environment in parallel
-      --format <fmt>          with --query, --call, --batch, --check or
+      --format <fmt>          with --query, --call, --investigation, --batch, --check or
                               --verify-ddl: json, ndjson, tsv or md
       --check                 dial configured connections, verify credentials
                               and guardrails, print readiness, and exit

@@ -109,8 +109,12 @@ async function chooseDatabase() {
     title: 'Open a database',
     properties: ['openFile'],
     filters: [
-      { name: 'Databases & exports', extensions: ['db', 'sqlite', 'sqlite3', 'sql', 'csv', 'tsv', 'ndjson', 'jsonl'] },
+      {
+        name: 'Databases & exports',
+        extensions: ['db', 'sqlite', 'sqlite3', 'duckdb', 'ddb', 'parquet', 'pq', 'sql', 'csv', 'tsv', 'ndjson', 'jsonl'],
+      },
       { name: 'SQLite', extensions: ['db', 'sqlite', 'sqlite3'] },
+      { name: 'DuckDB & Parquet', extensions: ['duckdb', 'ddb', 'parquet', 'pq'] },
       { name: 'SQL & flat exports', extensions: ['sql', 'csv', 'tsv', 'ndjson', 'jsonl'] },
       { name: 'All files', extensions: ['*'] },
     ],

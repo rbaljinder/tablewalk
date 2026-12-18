@@ -89,8 +89,18 @@ export async function runJournal(
     let resolved = target.url;
     try {
       resolved = (await host.resolveConnection(target.name, target.url)).url;
-      if (/^(mysql|mariadb):\/\//i.test(resolved)) {
-        return fail('MySQL is not supported; use PostgreSQL or SQLite.', EXIT.refused);
+      if (
+        /^(?:mysql|mariadb|mssql|sqlserver|clickhouse(?:\+https?)?|ch(?:\+https?)?):\/\//i.test(resolved) ||
+        /^duckdb:/i.test(resolved) ||
+        /\.(?:duckdb|ddb|parquet|pq)$/i.test(resolved)
+      ) {
+        const dialect = /^duckdb:|\.(?:duckdb|ddb|parquet|pq)$/i.test(resolved)
+          ? 'DuckDB/Parquet'
+          : (resolved.match(/^([a-z][\w+.-]*):\/\//i)?.[1] ?? 'this dialect');
+        return fail(
+          `Persistent Undo journals currently support PostgreSQL and SQLite; "${target.name}" (${dialect}) keeps its Undo history in memory.`,
+          EXIT.refused,
+        );
       }
       if (/^(?:sqlite:(?:\/\/)?)?(?::memory:|file::memory:)/i.test(resolved)) {
         return fail(`"${target.name}" is an in-memory SQLite database; its Undo history cannot outlive the process.`, EXIT.refused);

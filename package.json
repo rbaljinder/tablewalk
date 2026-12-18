@@ -61,9 +61,9 @@
     "audit:prod": "npm audit --omit=dev --audit-level=high"
   },
   "dependencies": {
-    "@mistriwork/engine": "1.14.0",
-    "@mistriwork/kit": "1.14.0",
-    "@mistriwork/ui": "1.14.0"
+    "@mistriwork/engine": "1.15.11",
+    "@mistriwork/kit": "1.15.11",
+    "@mistriwork/ui": "1.15.11"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
@@ -74,6 +74,7 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",
     "@tiptap/core": "^3.35.1",
+    "@tiptap/extension-collaboration": "^3.35.1",
     "@tiptap/extension-image": "^3.35.1",
     "@tiptap/extension-list": "^3.35.1",
     "@tiptap/extension-mention": "^3.35.1",
@@ -83,6 +84,7 @@
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
     "@tiptap/suggestion": "^3.35.1",
+    "@tiptap/y-tiptap": "^3.3.3",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
@@ -98,7 +100,9 @@
     "tsx": "^4.23.12",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
-    "vitest": "^5.0.1"
+    "vitest": "^5.0.1",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.33"
   },
   "engines": {
     "node": ">=24.22.1"
