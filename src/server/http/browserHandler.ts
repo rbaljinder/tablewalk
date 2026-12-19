@@ -26,6 +26,7 @@ import { suggestPage } from '@mistriwork/engine/shared/page.js';
 import type { ConfigLayout } from '@mistriwork/engine/shared/recordview.js';
 import type { SavedQuery } from '@mistriwork/engine/shared/sqlsaved.js';
 import type { ViewDef } from '@mistriwork/engine/shared/view.js';
+import type { Investigation } from '../../shared/investigations.js';
 import { BROWSER_PAGES, authoringRoutes } from './authoringRoutes.js';
 import { CapturedReply } from '@mistriwork/engine/server/http/captured.js';
 import { resolveConnectionSource } from '@mistriwork/engine/server/http/connectionSource.js';
@@ -61,6 +62,7 @@ interface BrowserServing {
   readonly queries?: SavedQuery[];
   readonly pages?: PageDef[];
   readonly layouts?: ConfigLayout[];
+  readonly investigations?: Investigation[];
   readonly diagnostics?: RequestDiagnostics;
   /** Where it is served (shared/mount.ts): a reverse proxy's base path, and no App beneath it. */
   readonly mount?: AddressMount;
@@ -184,6 +186,7 @@ export async function handleBrowser(req: IncomingMessage, res: ServerResponse, u
     views: serving.views ?? [],
     queries: ctx.configQueries,
     pages: serving.pages ?? [],
+    investigations: serving.investigations ?? [],
     savedPages: (connection) => layoutsFor(connection, pagesPath()),
   });
   if (closedToCrawlers(req, res, path)) return;

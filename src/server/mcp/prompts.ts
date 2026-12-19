@@ -57,6 +57,17 @@ export function listPrompts(answer: Answer): void {
             },
           ],
         },
+        {
+          name: 'run-investigation',
+          title: 'Run a configured investigation',
+          description:
+            'Execute a reusable multi-step investigation defined in tablewalk.json, chaining outputs from earlier steps into later queries.',
+          arguments: [
+            { name: 'name', description: 'Investigation name from tablewalk.json.', required: true },
+            { name: 'input', description: 'Optional input value to bind to the investigation parameter.', required: false },
+            { name: 'connection', description: 'Connection id; defaults to the active one.', required: false },
+          ],
+        },
       ],
     },
   });
@@ -209,6 +220,62 @@ export async function getPrompt(registry: Registry, params: Record<string, unkno
                   'row graph. When a value on the row appears somewhere you cannot account for — an id, a reference, ' +
                   'a string out of a log — `find {value: "…"}` says which other tables mention it. Every answer ' +
                   'carries a `link` — cite it, so a human can open exactly what you saw.',
+              },
+            },
+          ],
+        },
+      });
+    }
+    if (promptName === 'run-investigation') {
+      const wanted = String(promptArgs.name ?? '').trim();
+      if (!wanted) {
+        return answer({ error: { code: -32602, message: 'Pass `name` identifying an investigation from tablewalk.json.' } });
+      }
+      const { shelfOf, investigationsBrief } = await import('./shelf.js');
+      const { investigationsFor, bind, statement } = await import('../../shared/investigations.js');
+      const connLabel = registry.list().find((c) => c.id === connId)?.name ?? connId;
+      const shelf = shelfOf(registry);
+      const mine = investigationsFor(shelf.investigations, connId, connLabel);
+      const inv = mine.find((x) => x.name.toLowerCase() === wanted.toLowerCase());
+      if (!inv) {
+        const known = mine.map((x) => x.name);
+        return answer({
+          error: {
+            code: -32602,
+            message: known.length
+              ? `No investigation "${wanted}" on "${connId}". Known investigations: ${known.join(', ')}.`
+              : `No investigations are configured in tablewalk.json for "${connId}".`,
+          },
+        });
+      }
+      const rawInput = promptArgs.input?.trim();
+      const stepLines = inv.reads.map((read, i) => {
+        if (read.fromStep) {
+          return (
+            `${i + 1}. Chained from step ${read.fromStep.step + 1} (\`${read.fromStep.column}\`): ` +
+            `collect unique non-null \`${read.fromStep.column}\` values from step ${read.fromStep.step + 1} and call ` +
+            `\`query {connection: "${connId}", q: "${statement(read, `<values from step ${read.fromStep.step + 1}.${read.fromStep.column}>`)}", limit: ${read.limit}}\` ` +
+            '(use `in (...)` when multiple values match).'
+          );
+        }
+        const bound = rawInput ? bind(schema, read, rawInput) : undefined;
+        const q = bound ?? statement(read, `<${inv.parameter}>`);
+        return `${i + 1}. Call \`query {connection: "${connId}", q: ${JSON.stringify(q)}, limit: ${read.limit}}\`.`;
+      });
+      return answer({
+        result: {
+          description: `Run investigation "${inv.name}" on ${connId}`,
+          messages: [
+            brief(`tablewalk://${encodeURIComponent(connId)}/investigations`, investigationsBrief(shelf, connId, connLabel)),
+            {
+              role: 'user',
+              content: {
+                type: 'text',
+                text:
+                  `Run the "${inv.name}" investigation on \`${connId}\`` +
+                  (rawInput ? ` for \`${inv.parameter}\` = ${JSON.stringify(rawInput)}` : ` (ask for \`${inv.parameter}\` if not given)`) +
+                  '. Execute these read-only steps in order, summarize findings, and cite every returned `link`:\n\n' +
+                  stepLines.join('\n'),
               },
             },
           ],

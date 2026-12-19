@@ -5,6 +5,7 @@ import { ask } from '@mistriwork/kit/client/prompt.js';
 import { sessionIdentity, subscribeSessionIdentity } from '@mistriwork/kit/client/sessionIdentity.js';
 import { primaryKey, type DatabaseSchema } from '@mistriwork/engine/shared/schema.js';
 import { describe, idFor, keyFor, links, queryPrefix, route, validValue, type RecordEntry, type Step } from '../walk.js';
+import { formatRelationConfigSnippet } from '../../shared/relations.js';
 import { say } from '../copy/workbench/components/Walk.js';
 import { Frame } from './ViewLibrary.js';
 import './Walk.css';
@@ -268,6 +269,22 @@ function Walk({ entry, schema, connection, current, onDone }: Props) {
                 <button disabled={busy} onClick={() => void preview(step)}>
                   {enabled ? say('follow') : say('preview')}
                 </button>
+                {step.temporary && (
+                  <button
+                    className="ghost"
+                    disabled={busy}
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(formatRelationConfigSnippet(step));
+                        setNotice(say('configCopied'));
+                      } catch {
+                        setNotice(say('noCopy'));
+                      }
+                    }}
+                  >
+                    {say('copyConfig')}
+                  </button>
+                )}
                 {enabled && step.temporary && (
                   <button className="ghost" disabled={busy} onClick={() => toggle(step)}>
                     {say('remove')}

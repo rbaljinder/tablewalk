@@ -104,11 +104,12 @@ See [Deploying](/docs/deploying/#behind-a-proxy) for when you need these.
 | `--call <tool>` | Run one MCP tool by name, print the result, close all connections, and exit. |
 | `--args <json>` | With `--call`, `--query` or `--sql-file`: JSON object of tool arguments. |
 | `--sql-file <path>` | Run or export a `.sql` file (a path on disk or a saved workspace query under `--sql-dir` / `"sqlDir"`), close all connections, and exit. |
-| `--param <key=value>` | With `--sql-file` or `--call`: bind a named `:param` or `{{param}}` placeholder; repeatable. |
+| `--investigation <name>` | Run a configured multi-step investigation from `tablewalk.json` with `--param`, print the results, close all connections, and exit. |
+| `--param <key=value>` | With `--sql-file`, `--investigation` or `--call`: bind a named `:param`, `{{param}}` or investigation input; repeatable. |
 | `--out <path>` | With `--sql-file`, `--query` or `--call export`: write exported data directly to this file (`.csv`, `.xlsx`, `.ndjson`, `.json`, or `.gz`). |
 | `--batch [path\|-]` | Run newline-delimited queries, breakdowns or JSON `{"tool","args"}` calls over one session, print NDJSON, close all connections, and exit. |
 | `--all-envs` | With `--query`, `--call` or `--batch`: run a read-only call across every environment of the target database in parallel. |
-| `--format <fmt>` | With `--query`, `--call`, `--batch`, `--check` or `--verify-ddl`: output format (`json`, `ndjson`, `tsv` or `md`). |
+| `--format <fmt>` | With `--query`, `--call`, `--investigation`, `--batch`, `--check` or `--verify-ddl`: output format (`json`, `ndjson`, `tsv` or `md`). |
 
 ### Running and exporting `.sql` files
 

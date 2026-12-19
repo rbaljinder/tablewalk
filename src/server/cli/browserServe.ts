@@ -21,8 +21,14 @@ import { openBrowser } from '@mistriwork/engine/server/cli/browser.js';
 import { exposureLines, proxyIdentityLines } from '@mistriwork/engine/server/cli/startupOptions.js';
 import { DEFAULT_SHUTDOWN_TIMINGS, shutdownTimings, type Options } from '@mistriwork/engine/server/cli/args.js';
 import type { StartupConfig } from '@mistriwork/engine/server/cli/config.js';
+import type { Investigation } from '../../shared/investigations.js';
 
-export async function serveBrowser(opts: Options, registry: Registry, config: StartupConfig, nothingToOpen: boolean): Promise<void> {
+export async function serveBrowser(
+  opts: Options,
+  registry: Registry,
+  config: StartupConfig & { investigations?: Investigation[] },
+  nothingToOpen: boolean,
+): Promise<void> {
   let base: string;
   try {
     // The path a reverse proxy serves this server under; there is no App to mount beneath it.
@@ -41,6 +47,7 @@ export async function serveBrowser(opts: Options, registry: Registry, config: St
     queries: config.queries,
     pages: config.pages,
     layouts: config.layouts,
+    investigations: config.investigations,
     bound: {
       host: opts.host,
       port: opts.port,

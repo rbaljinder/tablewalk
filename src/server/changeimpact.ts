@@ -58,6 +58,8 @@ interface Dependent {
   indexed?: boolean;
   /** How many rows it holds — the blast radius, in real numbers. */
   rows?: number;
+  /** True when declared in `tablewalk.json` `"relations"` rather than enforced by the database. */
+  virtual?: true;
 }
 
 /** What the table being changed points at, in the other direction. */
@@ -67,6 +69,7 @@ interface Reference {
   table: string;
   toColumns: string[];
   onDelete?: DeleteRule;
+  virtual?: true;
 }
 
 /** The facts about one column that decide whether a change to it will take. */
@@ -154,6 +157,7 @@ export async function changeImpact(adapter: Adapter, schema: DatabaseSchema, tab
     nullable: nullableRef(schema, fk),
     indexed: indexedRef(schema, fk),
     rows: counts[i],
+    ...(fk.declared ? { virtual: true as const } : {}),
   }));
 
   const references: Reference[] = outgoing.map((fk) => ({
@@ -162,6 +166,7 @@ export async function changeImpact(adapter: Adapter, schema: DatabaseSchema, tab
     table: fk.to.table,
     toColumns: fk.to.columns,
     onDelete: fk.onDelete,
+    ...(fk.declared ? { virtual: true as const } : {}),
   }));
 
   let rows: number | undefined;
@@ -274,6 +279,19 @@ function notesFor(impact: ChangeImpact): string[] {
   for (const dep of referencedBy) {
     const count = dep.rows === undefined ? 'an unknown number of' : dep.rows.toLocaleString();
     const held = `${count} row${dep.rows === 1 ? '' : 's'} in ${dep.table}`;
+    if (dep.virtual) {
+      notes.push(
+        `${dep.table}.${dep.columns.join(', ')} links to ${what} via a virtual relation in tablewalk.json (not enforced by the database); ` +
+          `${held} may depend on it logically.`,
+      );
+      if (dep.indexed === false) {
+        notes.push(
+          `No index leads on ${dep.table}.${dep.columns[0]}, so joins over this virtual relation scan ` +
+            `${dep.rows === undefined ? 'the whole table' : `${dep.rows.toLocaleString()} rows`}.`,
+        );
+      }
+      continue;
+    }
     if (dep.onDelete === 'cascade') {
       notes.push(
         `${dep.table}.${dep.columns.join(', ')} cascades: removing what it points at takes ${held} with it, ` +

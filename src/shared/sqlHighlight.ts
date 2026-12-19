@@ -7,7 +7,17 @@
  * highlights immediately without blocking input or inflating the bundle.
  */
 
-export type SqlDialect = 'postgres' | 'sqlite';
+export type SqlDialect = 'postgres' | 'sqlite' | 'mysql' | 'duckdb' | 'mssql' | 'clickhouse';
+
+export function normalizeSqlDialect(dialect?: string): SqlDialect {
+  const lower = (dialect ?? '').toLowerCase();
+  if (lower === 'sqlite') return 'sqlite';
+  if (lower === 'mysql' || lower === 'mariadb') return 'mysql';
+  if (lower === 'duckdb') return 'duckdb';
+  if (lower === 'mssql' || lower === 'sqlserver') return 'mssql';
+  if (lower === 'clickhouse') return 'clickhouse';
+  return 'postgres';
+}
 
 export type SqlTokenKind = 'plain' | 'keyword' | 'function' | 'string' | 'number' | 'comment' | 'param' | 'ident' | 'operator' | 'punct';
 
@@ -117,9 +127,18 @@ const SQL_KEYWORDS = new Set([
   'TO',
   'TRIGGER',
   'TRUE',
+  'FINAL',
+  'FORMAT',
+  'PIVOT',
+  'PREWHERE',
+  'QUALIFY',
+  'SAMPLE',
+  'SETTINGS',
+  'TOP',
   'UNBOUNDED',
   'UNION',
   'UNIQUE',
+  'UNPIVOT',
   'UPDATE',
   'USING',
   'VALUES',
@@ -133,6 +152,7 @@ const SQL_KEYWORDS = new Set([
 const SQL_FUNCTIONS = new Set([
   'ABS',
   'ARRAY_AGG',
+  'ARRAYJOIN',
   'AVG',
   'BOOL_AND',
   'BOOL_OR',
@@ -143,18 +163,25 @@ const SQL_FUNCTIONS = new Set([
   'CONCAT_WS',
   'COUNT',
   'DATE',
+  'DATE_ADD',
+  'DATE_FORMAT',
   'DATE_PART',
+  'DATE_SUB',
   'DATE_TRUNC',
+  'DATEADD',
+  'DATEDIFF',
   'DATETIME',
   'DENSE_RANK',
   'EXTRACT',
   'FIRST_VALUE',
   'FLOOR',
   'GENERATE_SERIES',
+  'GETDATE',
   'GREATEST',
   'GROUP_CONCAT',
   'IFNULL',
   'IIF',
+  'ISNULL',
   'JSON_AGG',
   'JSON_ARRAY',
   'JSON_BUILD_OBJECT',
@@ -184,6 +211,9 @@ const SQL_FUNCTIONS = new Set([
   'PRINTF',
   'RANDOM',
   'RANK',
+  'READ_CSV',
+  'READ_JSON',
+  'READ_PARQUET',
   'REGEXP_MATCH',
   'REGEXP_REPLACE',
   'REPLACE',
@@ -203,6 +233,9 @@ const SQL_FUNCTIONS = new Set([
   'TO_DATE',
   'TO_NUMBER',
   'TO_TIMESTAMP',
+  'TOSTARTOFDAY',
+  'TOSTARTOFMONTH',
+  'TOSTARTOFWEEK',
   'TRIM',
   'TYPEOF',
   'UNNEST',
@@ -252,22 +285,22 @@ export function tokenizeSql(sql: string, dialect: SqlDialect = 'postgres'): SqlT
       continue;
     }
 
-    // Line comment: -- ...
-    if (ch === '-' && next === '-') {
+    // Line comment: -- ... (or # ... in MySQL)
+    if ((ch === '-' && next === '-') || (dialect === 'mysql' && ch === '#')) {
       const start = i;
-      i += 2;
+      i += ch === '#' ? 1 : 2;
       while (i < n && sql[i] !== '\n') i++;
       push('comment', start, i);
       continue;
     }
 
-    // Block comment: /* ... */ (nested in Postgres)
+    // Block comment: /* ... */ (nested in Postgres and DuckDB)
     if (ch === '/' && next === '*') {
       const start = i;
       i += 2;
       let depth = 1;
       while (i < n && depth > 0) {
-        if (dialect === 'postgres' && sql[i] === '/' && sql[i + 1] === '*') {
+        if ((dialect === 'postgres' || dialect === 'duckdb') && sql[i] === '/' && sql[i + 1] === '*') {
           depth++;
           i += 2;
         } else if (sql[i] === '*' && sql[i + 1] === '/') {
@@ -281,8 +314,13 @@ export function tokenizeSql(sql: string, dialect: SqlDialect = 'postgres'): SqlT
       continue;
     }
 
-    // Postgres E'...' escape string
-    if (dialect === 'postgres' && (ch === 'E' || ch === 'e') && next === "'" && (i === 0 || !isWordChar(sql[i - 1]))) {
+    // Postgres/DuckDB E'...' escape string
+    if (
+      (dialect === 'postgres' || dialect === 'duckdb') &&
+      (ch === 'E' || ch === 'e') &&
+      next === "'" &&
+      (i === 0 || !isWordChar(sql[i - 1]))
+    ) {
       const start = i;
       i += 2;
       while (i < n) {
@@ -304,11 +342,15 @@ export function tokenizeSql(sql: string, dialect: SqlDialect = 'postgres'): SqlT
       continue;
     }
 
-    // Single-quoted string
+    // Single-quoted string (with backslash escapes in MySQL and ClickHouse)
     if (ch === "'") {
       const start = i;
       i++;
       while (i < n) {
+        if ((dialect === 'mysql' || dialect === 'clickhouse') && sql[i] === '\\' && i + 1 < n) {
+          i += 2;
+          continue;
+        }
         if (sql[i] === "'") {
           i++;
           if (sql[i] === "'") {
@@ -323,8 +365,8 @@ export function tokenizeSql(sql: string, dialect: SqlDialect = 'postgres'): SqlT
       continue;
     }
 
-    // Postgres dollar-quoted string: $$...$$ or $tag$...$tag$
-    if (dialect === 'postgres' && ch === '$') {
+    // Postgres/DuckDB dollar-quoted string: $$...$$ or $tag$...$tag$
+    if ((dialect === 'postgres' || dialect === 'duckdb') && ch === '$') {
       const tag = matchDollarTag(sql, i);
       if (tag) {
         const start = i;
@@ -363,14 +405,33 @@ export function tokenizeSql(sql: string, dialect: SqlDialect = 'postgres'): SqlT
       continue;
     }
 
-    // SQLite backtick identifier
-    if (dialect === 'sqlite' && ch === '`') {
+    // Backtick identifier (SQLite, MySQL, ClickHouse)
+    if ((dialect === 'sqlite' || dialect === 'mysql' || dialect === 'clickhouse') && ch === '`') {
       const start = i;
       i++;
       while (i < n) {
         if (sql[i] === '`') {
           i++;
           if (sql[i] === '`') {
+            i++;
+            continue;
+          }
+          break;
+        }
+        i++;
+      }
+      push('ident', start, i);
+      continue;
+    }
+
+    // Bracketed identifier (MSSQL, SQLite)
+    if ((dialect === 'mssql' || dialect === 'sqlite') && ch === '[') {
+      const start = i;
+      i++;
+      while (i < n) {
+        if (sql[i] === ']') {
+          i++;
+          if (dialect === 'mssql' && sql[i] === ']') {
             i++;
             continue;
           }

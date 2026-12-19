@@ -10,6 +10,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { layoutsFor, pagesPath, writeLayout, type StoredLayout } from '@mistriwork/engine/server/layouts.js';
 import { normaliseView, styleFor } from '@mistriwork/engine/server/resourceReadHttp.js';
 import { runTool } from '../mcp.js';
+import { shelfOf } from '../mcp/shelf.js';
+import { investigationsFor } from '../../shared/investigations.js';
 import { attributeWrites } from '@mistriwork/engine/host';
 import { PathError, compileView, explainView, parseViewQuery } from '@mistriwork/engine/shared/view.js';
 import { parsePagesConfig, suggestPage, validatePage, type PageDef } from '@mistriwork/engine/shared/page.js';
@@ -41,6 +43,14 @@ function checkPage(schema: PostContext['schema'], page: PageDef) {
 
 export async function authoringRoutes(post: PostContext, trusted = true): Promise<boolean> {
   const { res, path, body, schema, registry, connection } = post;
+
+  // Return committed tablewalk.json investigations scoped to this connection.
+  if (path === '/api/investigations') {
+    const label = registry.list().find((c) => c.id === connection)?.name;
+    const investigations = investigationsFor(shelfOf(registry).investigations, connection, label);
+    send(res, 200, { investigations });
+    return true;
+  }
 
   // Check a copy against this connection without saving a page or reading rows.
   if (path === '/api/pages/check-template') {

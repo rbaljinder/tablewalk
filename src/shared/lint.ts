@@ -101,7 +101,7 @@ export function lintSchema(schema: DatabaseSchema, options: LintOptions = {}): F
         });
       }
 
-      if (!fk.onDelete || /^no action$/i.test(fk.onDelete)) {
+      if (!fk.declared && (!fk.onDelete || /^no action$/i.test(fk.onDelete))) {
         add({
           rule: 'no-delete-rule',
           severity: 'medium',

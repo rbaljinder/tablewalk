@@ -44,4 +44,12 @@ export const say = defineMessages({
   pasteOption: 'Paste a page definition',
   denied: 'This connection does not allow investigation reads.',
   copyError: 'Clipboard access failed. Select the steps to copy them.',
+  chain: 'Chain from previous step',
+  chainedOption: '{table} · {path} ← step {step}.{column}',
+  chainedTag: 'chained from step {step}.{column}',
+  configGroup: 'From tablewalk.json',
+  browserGroup: 'This browser',
+  copyConfig: 'Copy config',
+  configCopied: 'Investigation snippet copied for tablewalk.json.',
+  skipped: 'Skipped — no values from step {step}.{column}.',
 });

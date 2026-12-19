@@ -1,7 +1,7 @@
 # Working in this repo
 
-tablewalk is a read-only-by-default database browser (SQLite, Postgres; MySQL/MariaDB
-are paused)
+tablewalk is a read-only-by-default database browser (SQLite, Postgres,
+MySQL/MariaDB, DuckDB/Parquet, SQL Server, ClickHouse, and OpenAPI HTTP sources)
 that serves a web UI and speaks MCP to coding agents. `npx tablewalk <db>` is
 the whole deployment — there is no build step for the person running it.
 
@@ -52,9 +52,9 @@ keywords on every `npm test`.
   `/{connection}/@{page}~{id}`, and the query language stays in the path
   (`/demo/invoice%20total%20%3E%20500`). A `#/...` link is not read at all, so
   any `#/...` example in prose is stale.
-- **Supported dialects.** SQLite (built in) and Postgres (`pg`), from
-  `@mistriwork/engine`. MySQL/MariaDB is paused at 1.0: the engine refuses a
-  `mysql://` URL with `MySQL is not supported; use PostgreSQL or SQLite.`
+- **Supported dialects.** SQLite and ClickHouse (built in), Postgres (`pg`),
+  MySQL/MariaDB (`mysql2`), DuckDB/Parquet (`@duckdb/node-api`), SQL Server
+  (`mssql`), and OpenAPI HTTP sources, from `@mistriwork/engine`.
   Listed in the README Databases table and `package.json` keywords.
 - **CLI flags.** The `USAGE` string and the README Options block must agree.
   `npx tsx src/server/index.ts --help` prints the live version.

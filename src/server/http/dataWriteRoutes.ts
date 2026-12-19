@@ -21,7 +21,7 @@ import { writeRefusal } from '@mistriwork/engine/server/http/writeRefusal.js';
 import { send, sendResource } from '@mistriwork/engine/server/http/reply.js';
 import type { PostContext } from '@mistriwork/engine/server/http/context.js';
 import type { RecordHooks } from '@mistriwork/engine/server/http/recordWrites.js';
-import { splitSqlStatements } from '../../shared/sqlScript.js';
+import { normalizeSqlDialect, splitSqlStatements } from '../../shared/sqlScript.js';
 import { addSessionEgress, getConnectionRuntimePolicy, getSessionEgress, withRowBudgetLock } from '../mcp/toolkit.js';
 
 const MAX_SCRIPT_STATEMENTS = 50;
@@ -200,7 +200,7 @@ export async function dataWriteRoutes(post: PostContext): Promise<boolean> {
       send(res, 400, { error: 'Nothing to run.' });
       return true;
     }
-    const dialect = schema.dialect === 'sqlite' ? 'sqlite' : 'postgres';
+    const dialect = normalizeSqlDialect(schema.dialect);
     const parts = splitSqlStatements(text, dialect);
     if (!parts.length) {
       send(res, 400, { error: 'Nothing to run.' });

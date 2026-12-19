@@ -13,11 +13,12 @@ import type { PageDef } from '@mistriwork/engine/shared/page.js';
 import type { SavedQuery } from '@mistriwork/engine/shared/sqlsaved.js';
 import type { Options } from '@mistriwork/engine/server/cli/args.js';
 import { startTelemetry } from '@mistriwork/engine/adapters/telemetry/start.js';
+import type { Investigation } from '../../shared/investigations.js';
 
 export async function serveMcpMode(
   opts: Options,
   registry: Registry,
-  shelf: { views?: ViewDef[]; queries: SavedQuery[]; pages: PageDef[] },
+  shelf: { views?: ViewDef[]; queries: SavedQuery[]; pages: PageDef[]; investigations?: Investigation[] },
   packageVersion: () => Promise<string>,
   input?: NodeJS.ReadableStream,
 ): Promise<void> {
@@ -64,6 +65,7 @@ export async function serveMcpMode(
       views: shelf.views,
       queries: shelf.queries,
       pages: shelf.pages,
+      investigations: shelf.investigations,
       savedPages: (connection) => layoutsFor(connection, pagesPath()),
     },
     { input: stream },
