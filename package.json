@@ -61,9 +61,9 @@
     "audit:prod": "npm audit --omit=dev --audit-level=high"
   },
   "dependencies": {
-    "@mistriwork/engine": "1.15.11",
-    "@mistriwork/kit": "1.15.11",
-    "@mistriwork/ui": "1.15.11"
+    "@mistriwork/engine": "1.16.0",
+    "@mistriwork/kit": "1.16.0",
+    "@mistriwork/ui": "1.16.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
