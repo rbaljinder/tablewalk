@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.0
+
+Built on `@mistriwork/engine`, `@mistriwork/kit`, and `@mistriwork/ui` at exact version `1.16.0`.
+
+- **Declared virtual relationships (`"relations"`):**
+  - Define virtual foreign-key edges in `tablewalk.json` (top-level or per-connection) and piped vault configs so views, joins, reverse counts, pages, `--focus`, and MCP `record` / `related` / `table` traverse relationships that are not declared as database constraints.
+  - Virtual edges are marked `virtual: true` in MCP `table` and `change_impact` (noting they are not database-enforced), skipped by `no-delete-rule` lint findings, and promotable from **Explore links** in the Workbench via **Copy config**.
+- **Committed & chained investigations (`"investigations"`):**
+  - Commit reusable multi-step investigations in `tablewalk.json` with step-to-step chaining (`fromStep: { step, column }`), run them from the CLI (`--investigation <name> --param <val>` in `json`, `md`, `ndjson`, or `tsv`), expose them on the MCP shelf (`tablewalk://{connection}/investigations` and the `run-investigation` prompt), and execute or promote them directly in the Workbench (`POST /api/investigations`, **Chain from previous step**, and **Copy config**).
+  - Every step runs through the server's guarded query path so redaction, hidden columns, blocklists, row limits, and `rows: false` are always enforced.
+- **Mistri `1.16.0` & multi-dialect consolidation:**
+  - Upgraded `@mistriwork/engine`, `@mistriwork/kit`, and `@mistriwork/ui` from `1.14.0` to `1.16.0` for ten-theme UI kit polish, shared chart readouts, responsive pagination, visual-order table selection, deadlock-safe sorted PostgreSQL snapshots, and single-hop stitched primary-key lookups.
+  - Widened SQL syntax highlighting, statement splitting, parameter binding, and autocomplete across PostgreSQL, SQLite, MySQL/MariaDB, DuckDB/Parquet, SQL Server, and ClickHouse, and added `.duckdb`, `.ddb`, `.parquet`, and `.pq` to the Desktop file picker.
+
 ## 1.4.4
 
 - Added an opt-in site build for browsing small SQLite backups offline. A disposable worker opens ordinary tables read-only and follows declared keys in both directions. The public site keeps its sample-only demo.
